@@ -221,6 +221,38 @@ export async function createTaskAction(formData: FormData) {
   revalidateSchedule(projectId);
 }
 
+/** 차트 하단 [Add New Work]: 팝업 없이 즉시 생성 (담당자=본인, 상태=예정) */
+export async function quickCreateTaskAction(
+  projectId: string,
+): Promise<{ ok: true; taskId: string } | { ok: false; error: string }> {
+  const user = await requireUser();
+  if (!user) redirect("/login");
+
+  const isMember = await requireProjectMember(projectId, user.id);
+  if (!isMember) {
+    return { ok: false, error: "프로젝트 멤버만 업무를 추가할 수 있습니다" };
+  }
+
+  try {
+    const task = await createTask({
+      projectId,
+      title: "새 업무",
+      assigneeId: user.id,
+      status: "planned",
+      startDate: null,
+      endDate: null,
+      priority: 100,
+    });
+    revalidateSchedule(projectId);
+    return { ok: true, taskId: task.id };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "업무 추가에 실패했습니다",
+    };
+  }
+}
+
 export async function updateTaskAction(formData: FormData) {
   const user = await requireUser();
   if (!user) redirect("/login");

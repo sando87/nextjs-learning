@@ -17,7 +17,14 @@ import {
   type Task,
   type TaskStatus,
 } from "@/lib/schedule/types";
-import { type DragEvent, type PointerEvent as ReactPointerEvent, useEffect, useState } from "react";
+import {
+  type DragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 type TaskMetaCellsProps = {
   task: Task;
@@ -40,6 +47,10 @@ type TaskMetaCellsProps = {
   onNestPointerDown?: (e: ReactPointerEvent) => void;
   /** Replay: 제어 컴포넌트로 상태 반영, 편집 비활성 */
   readOnly?: boolean;
+  /** 인라인 제목 편집 모드 (더블클릭 / 신규 추가 직후) */
+  isEditingTitle?: boolean;
+  onStartTitleEdit?: () => void;
+  onEndTitleEdit?: () => void;
 };
 
 const cellClass =
@@ -105,14 +116,69 @@ export default function TaskMetaCells({
   onDragHandleEnd,
   onNestPointerDown,
   readOnly = false,
+  isEditingTitle = false,
+  onStartTitleEdit,
+  onEndTitleEdit,
 }: TaskMetaCellsProps) {
   const stickyLefts = getMetaStickyLefts(visibleColumns);
   const lastMetaKey = getLastVisibleMetaKey(visibleColumns);
   // 셀 배경은 즉시 반영; props 동기화는 서버 반영 후
   const [status, setStatus] = useState(task.status);
+  const [titleDraft, setTitleDraft] = useState(task.title);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const titleClickTimerRef = useRef<number | null>(null);
+  const skipTitleBlurRef = useRef(false);
   useEffect(() => {
     setStatus(task.status);
   }, [task.status]);
+  useEffect(() => {
+    setTitleDraft(task.title);
+  }, [task.title]);
+  useEffect(() => {
+    if (!isEditingTitle) return;
+    const el = titleInputRef.current;
+    if (!el) return;
+    el.focus();
+    el.select();
+  }, [isEditingTitle]);
+  useEffect(() => {
+    return () => {
+      if (titleClickTimerRef.current) {
+        window.clearTimeout(titleClickTimerRef.current);
+      }
+    };
+  }, []);
+
+  const commitTitleEdit = () => {
+    const next = titleDraft.trim();
+    onEndTitleEdit?.();
+    if (!next || next === task.title) {
+      setTitleDraft(task.title);
+      return;
+    }
+    const fd = new FormData();
+    fd.set("projectId", projectId);
+    fd.set("taskId", task.id);
+    fd.set("field", "title");
+    fd.set("value", next);
+    void quickUpdateTaskAction(fd);
+  };
+
+  const cancelTitleEdit = () => {
+    setTitleDraft(task.title);
+    onEndTitleEdit?.();
+  };
+
+  const onTitleKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitTitleEdit();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      skipTitleBlurRef.current = true;
+      cancelTitleEdit();
+    }
+  };
 
   const dropLine =
     showDropIndicatorAbove && showDropIndicatorBelow
@@ -192,37 +258,62 @@ export default function TaskMetaCells({
             </span>
           ) : null}
 
-          <button
-            type="button"
-            title={isNest ? dragTitle : undefined}
-            disabled={readOnly}
-            onPointerDown={
-              isNest && !readOnly
-                ? (e) => onNestPointerDown?.(e)
-                : undefined
-            }
-            onClick={() => {
-              if (readOnly) return;
-              onEdit(task);
-            }}
-            onDoubleClick={() => {
-              if (readOnly) return;
-              const next = prompt("업무 이름", task.title);
-              if (next === null) return;
-              const fd = new FormData();
-              fd.set("projectId", projectId);
-              fd.set("taskId", task.id);
-              fd.set("field", "title");
-              fd.set("value", next);
-              void quickUpdateTaskAction(fd);
-            }}
-            className={`min-w-0 flex-1 text-left font-medium hover:underline disabled:cursor-default disabled:no-underline ${isNest
-              ? "cursor-grab touch-none select-none active:cursor-grabbing"
-              : ""
-              }`}
-          >
-            {task.title}
-          </button>
+          {isEditingTitle && !readOnly ? (
+            <input
+              ref={titleInputRef}
+              type="text"
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={() => {
+                if (skipTitleBlurRef.current) {
+                  skipTitleBlurRef.current = false;
+                  return;
+                }
+                commitTitleEdit();
+              }}
+              onKeyDown={onTitleKeyDown}
+              className="min-w-0 flex-1 rounded bg-transparent px-0.5 text-left font-medium outline-none ring-1 ring-sky-400"
+              aria-label="업무 이름"
+            />
+          ) : (
+            <button
+              type="button"
+              title={isNest ? dragTitle : undefined}
+              disabled={readOnly}
+              onPointerDown={
+                isNest && !readOnly
+                  ? (e) => onNestPointerDown?.(e)
+                  : undefined
+              }
+              onClick={() => {
+                if (readOnly) return;
+                // 더블클릭 인라인 편집과 충돌하지 않도록 지연
+                if (titleClickTimerRef.current) {
+                  window.clearTimeout(titleClickTimerRef.current);
+                }
+                titleClickTimerRef.current = window.setTimeout(() => {
+                  titleClickTimerRef.current = null;
+                  onEdit(task);
+                }, 250);
+              }}
+              onDoubleClick={(e) => {
+                if (readOnly) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (titleClickTimerRef.current) {
+                  window.clearTimeout(titleClickTimerRef.current);
+                  titleClickTimerRef.current = null;
+                }
+                onStartTitleEdit?.();
+              }}
+              className={`min-w-0 flex-1 text-left font-medium hover:underline disabled:cursor-default disabled:no-underline ${isNest
+                ? "cursor-grab touch-none select-none active:cursor-grabbing"
+                : ""
+                }`}
+            >
+              {task.title}
+            </button>
+          )}
         </div>
       </td>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  quickCreateTaskAction,
   reorderTaskAction,
   setTaskParentAction,
 } from "@/app/schedule/actions";
@@ -159,6 +160,9 @@ export default function ScheduleBoard({
   );
   const [useRelativeDates] = useState(saved.useRelativeDates ?? false);
   const [editingTarget, setEditingTarget] = useState<EditingTarget>(undefined);
+  /** 인라인 제목 편집 중인 업무 id (신규 추가 직후 / 더블클릭) */
+  const [titleEditingId, setTitleEditingId] = useState<string | null>(null);
+  const [isQuickCreating, setIsQuickCreating] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropInsertIndex, setDropInsertIndex] = useState<number | null>(null);
   /** 낙관적 parent 반영 (refresh 전 UI) */
@@ -422,6 +426,24 @@ export default function ScheduleBoard({
     draggingIdRef.current = null;
     setDraggingId(null);
     setDropInsertIndex(null);
+  };
+
+  const handleQuickAddWork = () => {
+    if (isReplayMode || isQuickCreating) return;
+    setIsQuickCreating(true);
+    startTransition(async () => {
+      try {
+        const result = await quickCreateTaskAction(project.id);
+        if (!result.ok) {
+          window.alert(result.error);
+          return;
+        }
+        setTitleEditingId(result.taskId);
+        router.refresh();
+      } finally {
+        setIsQuickCreating(false);
+      }
+    });
   };
 
   const beginBoardDrag = (taskId: string) => {
@@ -810,7 +832,7 @@ export default function ScheduleBoard({
                   className="border border-zinc-300 px-4 py-8 text-center text-sm text-zinc-500 dark:border-zinc-700"
                 >
                   {tasks.length === 0
-                    ? "업무가 없습니다. [Add New Work]로 추가하세요."
+                    ? "업무가 없습니다."
                     : "필터 조건에 맞는 업무가 없습니다."}
                 </td>
               </tr>
@@ -936,6 +958,13 @@ export default function ScheduleBoard({
                         onTitlePointerDown(task.id, e)
                       }
                       readOnly={isReplayMode}
+                      isEditingTitle={titleEditingId === task.id}
+                      onStartTitleEdit={() => setTitleEditingId(task.id)}
+                      onEndTitleEdit={() =>
+                        setTitleEditingId((id) =>
+                          id === task.id ? null : id,
+                        )
+                      }
                     />
                     <TimelineCells
                       projectId={project.id}
@@ -953,22 +982,50 @@ export default function ScheduleBoard({
               })
             )}
             <tr>
-              <td
-                colSpan={metaHeaders.length + columns.length}
-                className="border border-zinc-300 px-2 py-2 text-center text-xs text-zinc-500 dark:border-zinc-700"
-              >
-                {isReplayMode ? (
-                  <span>Replay 모드에서는 업무를 추가할 수 없습니다</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setEditingTarget(null)}
-                    className="hover:underline"
+              {metaHeaders.map((col) => {
+                const width = META_COLUMN_WIDTHS[col.key];
+                const isEdge = col.key === lastMetaKey;
+                const isTitle = col.key === "title";
+                return (
+                  <td
+                    key={col.key}
+                    className={`sticky z-10 relative border border-zinc-300 bg-white px-2 py-1.5 text-xs dark:border-zinc-700 dark:bg-black before:pointer-events-none before:absolute before:-inset-px before:-z-10 before:bg-white dark:before:bg-black ${
+                      isEdge
+                        ? "after:pointer-events-none after:absolute after:inset-y-0 after:-right-px after:z-[1] after:w-px after:bg-zinc-400/90 after:content-[''] dark:after:bg-zinc-500 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.28)] dark:shadow-[4px_0_10px_-6px_rgba(0,0,0,0.55)]"
+                        : ""
+                    }`}
+                    style={{
+                      left: metaStickyLefts[col.key] ?? 0,
+                      width,
+                      minWidth: width,
+                      maxWidth: width,
+                    }}
                   >
-                    [Add New Work]
-                  </button>
-                )}
-              </td>
+                    {isTitle ? (
+                      isReplayMode ? (
+                        <span className="text-zinc-400">
+                          Replay 모드에서는 추가 불가
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isQuickCreating}
+                          onClick={handleQuickAddWork}
+                          className="text-left text-zinc-500 hover:underline disabled:opacity-50 dark:text-zinc-400"
+                        >
+                          {isQuickCreating
+                            ? "추가 중…"
+                            : "[Add New Work]"}
+                        </button>
+                      )
+                    ) : null}
+                  </td>
+                );
+              })}
+              <td
+                colSpan={columns.length}
+                className="border border-zinc-300 dark:border-zinc-700"
+              />
             </tr>
           </tbody>
         </table>
