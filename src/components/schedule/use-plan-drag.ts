@@ -1,6 +1,5 @@
 "use client";
 
-import { updateTaskDatesAction } from "@/app/schedule/actions";
 import { getPlanBarPlacement } from "@/lib/schedule/plan-bar-placements";
 import {
   datesToPlanSlotRange,
@@ -9,7 +8,6 @@ import {
   xToPlanDaySlot,
 } from "@/lib/schedule/plan-timeline-utils";
 import type { TimelineColumn } from "@/lib/schedule/types";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type PlanDragMode = "create" | "resize-start" | "resize-end" | "move";
@@ -40,13 +38,18 @@ type PendingBar = {
 const DRAG_THRESHOLD_PX = 5;
 
 type UsePlanDragOptions = {
-  projectId: string;
   taskId: string;
   columns: TimelineColumn[];
   columnWidth: number;
   startDate: string | null;
   endDate: string | null;
   enabled: boolean;
+  /** draft: 계획 일정 반영 (null=삭제) */
+  onChangeDates: (
+    taskId: string,
+    startDate: string | null,
+    endDate: string | null,
+  ) => void;
 };
 
 function computePreview(state: DragState, slotCount: number): PlanPreview {
@@ -89,22 +92,22 @@ function computePreview(state: DragState, slotCount: number): PlanPreview {
 }
 
 export function usePlanDrag({
-  projectId,
   taskId,
   columns,
   columnWidth,
   startDate,
   endDate,
   enabled,
+  onChangeDates,
 }: UsePlanDragOptions) {
-  const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const pendingBarRef = useRef<PendingBar | null>(null);
+  const onChangeDatesRef = useRef(onChangeDates);
+  onChangeDatesRef.current = onChangeDates;
 
   const [preview, setPreview] = useState<PlanPreview | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [pending, setPending] = useState(false);
 
   const slotCount = getPlanDaySlotCount(columns);
   const hasPlan = Boolean(startDate && endDate);
@@ -135,42 +138,28 @@ export function usePlanDrag({
   }, []);
 
   const persist = useCallback(
-    async (state: DragState, range: PlanPreview) => {
-      setPending(true);
-      try {
-        const fd = new FormData();
-        fd.set("projectId", projectId);
-        fd.set("taskId", taskId);
-
-        // 리사이즈로 길이가 0이 되면 계획 일정 삭제
-        if (
-          state.mode !== "create" &&
-          range.endExclusiveSlot <= range.startSlot
-        ) {
-          fd.set("startDate", "");
-          fd.set("endDate", "");
-          await updateTaskDatesAction(fd);
-          return;
-        }
-
-        if (range.endExclusiveSlot <= range.startSlot) return;
-
-        const dates = planSlotsToDates(
-          columns,
-          range.startSlot,
-          range.endExclusiveSlot,
-        );
-        if (!dates) return;
-
-        fd.set("startDate", dates.startDate);
-        fd.set("endDate", dates.endDate);
-        await updateTaskDatesAction(fd);
-      } finally {
-        setPending(false);
-        router.refresh();
+    (state: DragState, range: PlanPreview) => {
+      // 리사이즈로 길이가 0이 되면 계획 일정 삭제
+      if (
+        state.mode !== "create" &&
+        range.endExclusiveSlot <= range.startSlot
+      ) {
+        onChangeDatesRef.current(taskId, null, null);
+        return;
       }
+
+      if (range.endExclusiveSlot <= range.startSlot) return;
+
+      const dates = planSlotsToDates(
+        columns,
+        range.startSlot,
+        range.endExclusiveSlot,
+      );
+      if (!dates) return;
+
+      onChangeDatesRef.current(taskId, dates.startDate, dates.endDate);
     },
-    [columns, projectId, taskId, router],
+    [columns, taskId],
   );
 
   const endDrag = useCallback(() => {
@@ -180,7 +169,7 @@ export function usePlanDrag({
     setDragging(false);
     if (!state) return;
     const range = computePreview(state, slotCount);
-    void persist(state, range);
+    persist(state, range);
   }, [persist, slotCount]);
 
   useEffect(() => {
@@ -223,7 +212,7 @@ export function usePlanDrag({
 
   const startCreate = useCallback(
     (clientX: number) => {
-      if (!enabled || pending || hasPlan || pendingBarRef.current) return;
+      if (!enabled || hasPlan || pendingBarRef.current) return;
       const slot = slotAt(clientX);
       dragRef.current = {
         mode: "create",
@@ -235,7 +224,7 @@ export function usePlanDrag({
       setDragging(true);
       setPreview({ startSlot: slot, endExclusiveSlot: slot + 1, isNew: true });
     },
-    [enabled, hasPlan, pending, slotAt],
+    [enabled, hasPlan, slotAt],
   );
 
   const startBarPointerDown = useCallback(
@@ -244,7 +233,7 @@ export function usePlanDrag({
       clientX: number,
       clientY: number,
     ) => {
-      if (!enabled || pending || !startDate || !endDate) return;
+      if (!enabled || !startDate || !endDate) return;
       const range = datesToPlanSlotRange(startDate, endDate, columns);
       if (!range) return;
 
@@ -257,7 +246,7 @@ export function usePlanDrag({
         startY: clientY,
       };
     },
-    [columns, enabled, endDate, pending, slotAt, startDate],
+    [columns, enabled, endDate, slotAt, startDate],
   );
 
   const previewPlacement = preview
@@ -282,7 +271,7 @@ export function usePlanDrag({
     containerRef,
     preview,
     previewPlacement,
-    pending,
+    pending: false,
     dragging,
     hasPlan,
     startCreate,

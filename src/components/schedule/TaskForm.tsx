@@ -1,11 +1,5 @@
 "use client";
 
-import {
-  createTaskAction,
-  deleteTaskAction,
-  setTaskTagsAction,
-  updateTaskAction,
-} from "@/app/schedule/actions";
 import WorkLogSection from "@/components/schedule/WorkLogSection";
 import {
   STATUS_LABELS,
@@ -13,67 +7,81 @@ import {
   type ProjectMember,
   type Tag,
   type Task,
+  type TaskStatus,
+  type WorkLog,
 } from "@/lib/schedule/types";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+export type TaskFormSaveInput = {
+  title: string;
+  assigneeId: string | null;
+  status: TaskStatus;
+  startDate: string | null;
+  endDate: string | null;
+  priority: number;
+  tagIds: string[];
+};
+
 type TaskFormProps = {
-  projectId: string;
   members: ProjectMember[];
   tags: Tag[];
   task: Task | null;
   onClose: () => void;
+  onSave: (input: TaskFormSaveInput) => void;
+  onDelete?: () => void;
+  onChangeWorkLogs?: (workLogs: WorkLog[]) => void;
 };
 
 export default function TaskForm({
-  projectId,
   members,
   tags,
   task,
   onClose,
+  onSave,
+  onDelete,
+  onChangeWorkLogs,
 }: TaskFormProps) {
-  const router = useRouter();
   const isEdit = task !== null;
   const [selectedTags, setSelectedTags] = useState<string[]>(
     task?.tags.map((t) => t.id) ?? [],
   );
-  const [pending, setPending] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setPending(true);
-
     const form = e.currentTarget;
     const fd = new FormData(form);
 
-    try {
-      if (isEdit && task) {
-        await updateTaskAction(fd);
+    const title = String(fd.get("title") ?? "");
+    const assigneeRaw = fd.get("assigneeId");
+    const statusRaw = fd.get("status");
+    const startRaw = fd.get("startDate");
+    const endRaw = fd.get("endDate");
+    const priorityRaw = fd.get("priority");
 
-        const tagFd = new FormData();
-        tagFd.set("projectId", projectId);
-        tagFd.set("taskId", task.id);
-        selectedTags.forEach((id) => tagFd.append("tagIds", id));
-        await setTaskTagsAction(tagFd);
-      } else {
-        await createTaskAction(fd);
-      }
-
-      router.refresh();
-      onClose();
-    } finally {
-      setPending(false);
-    }
+    onSave({
+      title,
+      assigneeId:
+        typeof assigneeRaw === "string" && assigneeRaw ? assigneeRaw : null,
+      status:
+        typeof statusRaw === "string" &&
+        TASK_STATUSES.includes(statusRaw as TaskStatus)
+          ? (statusRaw as TaskStatus)
+          : "planned",
+      startDate:
+        typeof startRaw === "string" && startRaw ? startRaw : null,
+      endDate: typeof endRaw === "string" && endRaw ? endRaw : null,
+      priority:
+        typeof priorityRaw === "string" && priorityRaw
+          ? Number(priorityRaw)
+          : 100,
+      tagIds: selectedTags,
+    });
+    onClose();
   }
 
-  async function handleDelete() {
-    if (!task) return;
-    setPending(true);
-    const fd = new FormData();
-    fd.set("projectId", projectId);
-    fd.set("taskId", task.id);
-    await deleteTaskAction(fd);
-    router.refresh();
+  function handleDelete() {
+    if (!task || !onDelete) return;
+    onDelete();
     onClose();
   }
 
@@ -85,9 +93,6 @@ export default function TaskForm({
         </h2>
 
         <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
-          <input type="hidden" name="projectId" value={projectId} />
-          {isEdit ? <input type="hidden" name="taskId" value={task.id} /> : null}
-
           <label className="flex flex-col gap-1 text-sm">
             <span>업무명 (WorkUnit)</span>
             <input
@@ -189,10 +194,9 @@ export default function TaskForm({
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="submit"
-              disabled={pending}
-              className="rounded-full bg-zinc-950 px-5 py-2 text-sm text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950"
+              className="rounded-full bg-zinc-950 px-5 py-2 text-sm text-white dark:bg-zinc-50 dark:text-zinc-950"
             >
-              {pending ? "저장 중..." : isEdit ? "저장" : "추가"}
+              {isEdit ? "저장" : "추가"}
             </button>
             <button
               type="button"
@@ -201,12 +205,11 @@ export default function TaskForm({
             >
               취소
             </button>
-            {isEdit ? (
+            {isEdit && onDelete ? (
               <button
                 type="button"
                 onClick={handleDelete}
-                disabled={pending}
-                className="ml-auto text-sm text-red-600 hover:underline disabled:opacity-50"
+                className="ml-auto text-sm text-red-600 hover:underline"
               >
                 삭제
               </button>
@@ -215,12 +218,12 @@ export default function TaskForm({
         </form>
 
         {/* form 중첩 금지: 작업시간 UI는 업무 form 바깥에 둔다 */}
-        {isEdit && task ? (
+        {isEdit && task && onChangeWorkLogs ? (
           <div className="mt-4">
             <WorkLogSection
-              projectId={projectId}
               taskId={task.id}
               workLogs={task.workLogs}
+              onChange={onChangeWorkLogs}
             />
           </div>
         ) : null}

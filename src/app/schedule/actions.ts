@@ -18,10 +18,15 @@ import { createTag, deleteTag, setTaskTags } from "@/lib/schedule/tags-store";
 import {
   createTask,
   deleteTask,
+  getTasksByProject,
   reorderTask,
   setTaskParent,
   updateTask,
 } from "@/lib/schedule/tasks-store";
+import {
+  diffScheduleDraft,
+  isTempId,
+} from "@/lib/schedule/schedule-draft-diff";
 import { toHourTimestamp } from "@/lib/schedule/work-log-utils";
 import {
   createWorkLog,
@@ -32,6 +37,7 @@ import { getScheduleChangeEvents } from "@/lib/schedule/schedule-change-events-s
 import {
   TASK_STATUSES,
   type ScheduleChangeEvent,
+  type Task,
   type TaskStatus,
 } from "@/lib/schedule/types";
 
@@ -617,6 +623,141 @@ export async function deleteWorkLogAction(
       ok: false,
       error:
         error instanceof Error ? error.message : "작업시간 삭제에 실패했습니다",
+    };
+  }
+}
+
+/** 로컬 draft 전체를 한 번에 DB에 반영 */
+export async function applyScheduleDraftAction(
+  projectId: string,
+  draftTasks: Task[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await requireUser();
+  if (!user) redirect("/login");
+
+  const isMember = await requireProjectMember(projectId, user.id);
+  if (!isMember) {
+    return { ok: false, error: "프로젝트 멤버만 일정을 저장할 수 있습니다" };
+  }
+
+  try {
+    const serverTasks = await getTasksByProject(projectId);
+    const diff = diffScheduleDraft(serverTasks, draftTasks);
+    const idMap = new Map<string, string>();
+
+    const resolveId = (id: string | null): string | null => {
+      if (id === null) return null;
+      return idMap.get(id) ?? id;
+    };
+
+    for (const workLogId of diff.deleteWorkLogIds) {
+      await deleteWorkLog(workLogId);
+    }
+
+    // 삭제 대상의 자식을 먼저 고아로 만든 뒤 삭제 (FK/계층)
+    for (const taskId of diff.deleteTaskIds) {
+      for (const t of serverTasks) {
+        if (
+          t.parentId === taskId &&
+          !diff.deleteTaskIds.includes(t.id)
+        ) {
+          await setTaskParent(projectId, t.id, null);
+        }
+      }
+    }
+    for (const taskId of diff.deleteTaskIds) {
+      await deleteTask(taskId);
+    }
+
+    for (const create of diff.createTasks) {
+      const task = await createTask({
+        projectId,
+        title: create.title,
+        assigneeId: create.assigneeId,
+        status: create.status,
+        startDate: create.startDate,
+        endDate: create.endDate,
+        priority: create.priority,
+        sortOrder: create.sortOrder,
+      });
+      idMap.set(create.tempId, task.id);
+      if (create.tagIds.length > 0) {
+        await setTaskTags(task.id, create.tagIds);
+      }
+    }
+
+    for (const patch of diff.updateTasks) {
+      const {
+        id,
+        tagIds,
+        parentId: _parentId,
+        ...fields
+      } = patch;
+      const hasFields =
+        fields.title !== undefined ||
+        fields.assigneeId !== undefined ||
+        fields.status !== undefined ||
+        fields.startDate !== undefined ||
+        fields.endDate !== undefined ||
+        fields.priority !== undefined ||
+        fields.sortOrder !== undefined;
+      if (hasFields) {
+        await updateTask(id, fields);
+      }
+      if (tagIds !== undefined) {
+        await setTaskTags(id, tagIds);
+      }
+    }
+
+    // parent는 create 이후 id 매핑이 끝난 뒤 일괄 적용
+    for (const create of diff.createTasks) {
+      const realId = idMap.get(create.tempId);
+      if (!realId || create.parentId === null) continue;
+      const parentId = resolveId(create.parentId);
+      if (parentId && isTempId(parentId)) {
+        throw new Error("상위 업무 생성에 실패했습니다");
+      }
+      await setTaskParent(projectId, realId, parentId);
+    }
+    for (const patch of diff.updateTasks) {
+      if (patch.parentId === undefined) continue;
+      const parentId = resolveId(patch.parentId);
+      if (parentId && isTempId(parentId)) {
+        throw new Error("상위 업무를 찾을 수 없습니다");
+      }
+      await setTaskParent(projectId, patch.id, parentId);
+    }
+
+    for (const log of diff.updateWorkLogs) {
+      await updateWorkLog(log.id, {
+        startedAt: log.startedAt,
+        endedAt: log.endedAt,
+        note: log.note,
+      });
+    }
+
+    for (const log of diff.createWorkLogs) {
+      const taskId = resolveId(log.taskId);
+      if (!taskId || isTempId(taskId)) {
+        throw new Error("작업시간 연결 업무를 찾을 수 없습니다");
+      }
+      await createWorkLog({
+        taskId,
+        startedAt: log.startedAt,
+        endedAt: log.endedAt,
+        note: log.note,
+      });
+    }
+
+    revalidateSchedule(projectId);
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "일정 저장에 실패했습니다",
     };
   }
 }

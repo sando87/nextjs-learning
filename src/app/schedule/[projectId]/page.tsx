@@ -56,6 +56,7 @@ export default async function ProjectSchedulePage({ params }: ProjectPageProps) 
         tasks={tasks}
         members={members}
         tags={tags}
+        currentUserId={user.id}
       />
     </main>
   );

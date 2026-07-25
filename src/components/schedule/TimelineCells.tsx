@@ -1,6 +1,5 @@
 "use client";
 
-import { deleteWorkLogAction, updateWorkLogAction } from "@/app/schedule/actions";
 import PlanGanttBar from "@/components/schedule/PlanGanttBar";
 import { usePlanDrag } from "@/components/schedule/use-plan-drag";
 import { useWorkLogDrag } from "@/components/schedule/use-work-log-drag";
@@ -24,13 +23,11 @@ import {
   getMonthTicks,
   getWeekDayTickVisible,
 } from "@/lib/schedule/timeline-utils";
-import type { Task, TimelineColumn, ViewMode } from "@/lib/schedule/types";
+import type { Task, TimelineColumn, ViewMode, WorkLog } from "@/lib/schedule/types";
 import { useWorkLogSelection } from "@/components/schedule/work-log-selection-context";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo } from "react";
 
 type TimelineCellsProps = {
-  projectId: string;
   task: Task;
   columns: TimelineColumn[];
   columnWidth: number;
@@ -41,6 +38,12 @@ type TimelineCellsProps = {
   dayHoursOptions?: DayHoursOptions;
   /** Replay 등: 드래그/생성 비활성 */
   readOnly?: boolean;
+  onChangeDates?: (
+    taskId: string,
+    startDate: string | null,
+    endDate: string | null,
+  ) => void;
+  onChangeWorkLogs?: (taskId: string, workLogs: WorkLog[]) => void;
 };
 
 const TODAY_COL_BG = "bg-rose-50/70 dark:bg-rose-950/35";
@@ -116,7 +119,6 @@ function MonthColumnGuides({
 }
 
 export default function TimelineCells({
-  projectId,
   task,
   columns,
   columnWidth,
@@ -125,16 +127,20 @@ export default function TimelineCells({
   dayLayouts,
   dayHoursOptions,
   readOnly = false,
+  onChangeDates,
+  onChangeWorkLogs,
 }: TimelineCellsProps) {
   const isDayView = viewMode === "day";
   const totalWidth =
     isDayView && dayLayouts
       ? totalDayLayoutsWidth(dayLayouts)
       : columns.length * columnWidth;
-  const router = useRouter();
-  const isWorkLogEditable = !readOnly && viewMode === "day";
+  const isWorkLogEditable = !readOnly && viewMode === "day" && !!onChangeWorkLogs;
   const isMemoView = isWorkLogEditable;
-  const isPlanEditable = !readOnly && (viewMode === "week" || viewMode === "month");
+  const isPlanEditable =
+    !readOnly &&
+    (viewMode === "week" || viewMode === "month") &&
+    !!onChangeDates;
   const showPlan = viewMode === "week" || viewMode === "month";
   const {
     selectedWorkLogId,
@@ -152,6 +158,24 @@ export default function TimelineCells({
     [selectedWorkLogId, task.workLogs],
   );
 
+  const handleChangeWorkLogs = useCallback(
+    (taskId: string, workLogs: WorkLog[]) => {
+      onChangeWorkLogs?.(taskId, workLogs);
+    },
+    [onChangeWorkLogs],
+  );
+
+  const handleChangeDates = useCallback(
+    (
+      taskId: string,
+      startDate: string | null,
+      endDate: string | null,
+    ) => {
+      onChangeDates?.(taskId, startDate, endDate);
+    },
+    [onChangeDates],
+  );
+
   const {
     containerRef: workLogContainerRef,
     preview: workLogPreview,
@@ -161,13 +185,13 @@ export default function TimelineCells({
     startBarPointerDown: startWorkLogBarPointerDown,
     cancelDrag: cancelWorkLogDrag,
   } = useWorkLogDrag({
-    projectId,
     taskId: task.id,
     columns,
     columnWidth,
     viewMode,
     workLogs: task.workLogs,
     dayLayouts: isDayView ? dayLayouts : undefined,
+    onChangeWorkLogs: handleChangeWorkLogs,
     onBarClick: isMemoView
       ? (workLogId) => {
           startEdit(workLogId);
@@ -205,7 +229,7 @@ export default function TimelineCells({
   }, [cancelEdit]);
 
   const handleCommitNote = useCallback(
-    async (workLogId: string, note: string) => {
+    (workLogId: string, note: string) => {
       if (shouldDiscardNoteEdit()) return;
       if (!endEditIf(workLogId)) return;
 
@@ -215,19 +239,14 @@ export default function TimelineCells({
       const prev = (log.note ?? "").trim();
       if (next === prev) return;
 
-      const fd = new FormData();
-      fd.set("projectId", projectId);
-      fd.set("workLogId", workLogId);
-      fd.set("startDate", log.startedAt.slice(0, 10));
-      fd.set("endDate", log.endedAt.slice(0, 10));
-      fd.set("startHour", log.startedAt.slice(11, 13));
-      fd.set("endHour", log.endedAt.slice(11, 13));
-      fd.set("note", next);
-      const result = await updateWorkLogAction(fd);
-      if (!result.ok) console.error(result.error);
-      router.refresh();
+      onChangeWorkLogs?.(
+        task.id,
+        task.workLogs.map((l) =>
+          l.id === workLogId ? { ...l, note: next || null } : l,
+        ),
+      );
     },
-    [endEditIf, projectId, router, shouldDiscardNoteEdit, task.workLogs],
+    [endEditIf, onChangeWorkLogs, shouldDiscardNoteEdit, task.id, task.workLogs],
   );
 
   // 바 바깥 클릭 시 선택·편집·드래그 해제 (선택 소유 행만)
@@ -270,14 +289,10 @@ export default function TimelineCells({
       e.preventDefault();
       const workLogId = selectedWorkLogId;
       clearWorkLogSelection();
-      void (async () => {
-        const fd = new FormData();
-        fd.set("projectId", projectId);
-        fd.set("workLogId", workLogId);
-        const result = await deleteWorkLogAction(fd);
-        if (!result.ok) console.error(result.error);
-        router.refresh();
-      })();
+      onChangeWorkLogs?.(
+        task.id,
+        task.workLogs.filter((l) => l.id !== workLogId),
+      );
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -285,10 +300,11 @@ export default function TimelineCells({
     clearWorkLogSelection,
     editingNoteId,
     isWorkLogEditable,
+    onChangeWorkLogs,
     ownsSelection,
-    projectId,
-    router,
     selectedWorkLogId,
+    task.id,
+    task.workLogs,
   ]);
 
   // 목록에서 사라진 선택 정리
@@ -313,13 +329,13 @@ export default function TimelineCells({
     startCreate: startPlanCreate,
     startBarPointerDown: startPlanBarPointerDown,
   } = usePlanDrag({
-    projectId,
     taskId: task.id,
     columns,
     columnWidth,
     startDate: task.startDate,
     endDate: task.endDate,
     enabled: isPlanEditable,
+    onChangeDates: handleChangeDates,
   });
 
   const setContainerRef = useCallback(

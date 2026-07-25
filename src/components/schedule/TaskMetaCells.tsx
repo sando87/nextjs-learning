@@ -1,6 +1,5 @@
 "use client";
 
-import { quickUpdateTaskAction } from "@/app/schedule/actions";
 import {
   getLastVisibleMetaKey,
   getMetaStickyLefts,
@@ -28,10 +27,14 @@ import {
 
 type TaskMetaCellsProps = {
   task: Task;
-  projectId: string;
   members: ProjectMember[];
   visibleColumns: Record<ColumnKey, boolean>;
   onEdit: (task: Task) => void;
+  /** draft: 제목/상태/담당자 패치 */
+  onPatchTask?: (
+    taskId: string,
+    patch: Partial<Pick<Task, "title" | "status" | "assigneeId" | "assignee">>,
+  ) => void;
   /** board reorder: HTML5 DnD / hierarchy nest: 제목 pointer 드래그 */
   dragMode?: "none" | "reorder" | "nest";
   dragTitle?: string;
@@ -99,10 +102,10 @@ function stateBeforeBg(status: TaskStatus) {
 
 export default function TaskMetaCells({
   task,
-  projectId,
   members,
   visibleColumns,
   onEdit,
+  onPatchTask,
   dragMode = "none",
   dragTitle = "드래그하여 순서 변경",
   depth = 0,
@@ -122,7 +125,7 @@ export default function TaskMetaCells({
 }: TaskMetaCellsProps) {
   const stickyLefts = getMetaStickyLefts(visibleColumns);
   const lastMetaKey = getLastVisibleMetaKey(visibleColumns);
-  // 셀 배경은 즉시 반영; props 동기화는 서버 반영 후
+  // 셀 배경은 즉시 반영; draft props와 동기화
   const [status, setStatus] = useState(task.status);
   const [titleDraft, setTitleDraft] = useState(task.title);
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -156,12 +159,7 @@ export default function TaskMetaCells({
       setTitleDraft(task.title);
       return;
     }
-    const fd = new FormData();
-    fd.set("projectId", projectId);
-    fd.set("taskId", task.id);
-    fd.set("field", "title");
-    fd.set("value", next);
-    void quickUpdateTaskAction(fd);
+    onPatchTask?.(task.id, { title: next });
   };
 
   const cancelTitleEdit = () => {
@@ -325,15 +323,17 @@ export default function TaskMetaCells({
           <select
             {...(readOnly
               ? { value: task.assigneeId ?? "", disabled: true }
-              : { defaultValue: task.assigneeId ?? "" })}
+              : { value: task.assigneeId ?? "" })}
+            disabled={readOnly}
             onChange={(e) => {
               if (readOnly) return;
-              const fd = new FormData();
-              fd.set("projectId", projectId);
-              fd.set("taskId", task.id);
-              fd.set("field", "assigneeId");
-              fd.set("value", e.target.value);
-              void quickUpdateTaskAction(fd);
+              const nextId = e.target.value || null;
+              const profile =
+                members.find((m) => m.userId === nextId)?.profile ?? null;
+              onPatchTask?.(task.id, {
+                assigneeId: nextId,
+                assignee: profile,
+              });
             }}
             className="w-full bg-transparent text-xs outline-none disabled:cursor-default disabled:opacity-100"
           >
@@ -364,12 +364,7 @@ export default function TaskMetaCells({
               if (readOnly) return;
               const next = e.target.value as TaskStatus;
               setStatus(next);
-              const fd = new FormData();
-              fd.set("projectId", projectId);
-              fd.set("taskId", task.id);
-              fd.set("field", "status");
-              fd.set("value", next);
-              void quickUpdateTaskAction(fd);
+              onPatchTask?.(task.id, { status: next });
             }}
             className="w-full bg-transparent text-xs outline-none disabled:cursor-default disabled:opacity-100"
           >

@@ -20,12 +20,17 @@ type ScheduleToolbarProps = {
   tags: Tag[];
   isReplayMode: boolean;
   showFullDayHours: boolean;
+  /** draft에 미저장 변경이 있을 때 */
+  isDirty?: boolean;
+  isApplying?: boolean;
   onViewModeChange: (mode: ViewMode) => void;
   onBoardLayoutChange: (layout: BoardLayout) => void;
   onSortChange: (key: SortKey) => void;
   onColumnToggle: (key: ColumnKey) => void;
   onFilterChange: (filters: BoardFilters) => void;
   onAddTask: () => void;
+  onApplyDraft?: () => void;
+  onDiscardDraft?: () => void;
   onReplayModeChange: (enabled: boolean) => void;
   onShowFullDayHoursChange: (enabled: boolean) => void;
   /** 오늘을 틀고정 우측 기준 위치로 스크롤 */
@@ -65,12 +70,16 @@ export default function ScheduleToolbar({
   tags,
   isReplayMode,
   showFullDayHours,
+  isDirty = false,
+  isApplying = false,
   onViewModeChange,
   onBoardLayoutChange,
   onSortChange,
   onColumnToggle,
   onFilterChange,
   onAddTask,
+  onApplyDraft,
+  onDiscardDraft,
   onReplayModeChange,
   onShowFullDayHoursChange,
   onScrollToToday,
@@ -213,13 +222,36 @@ export default function ScheduleToolbar({
       ) : null}
 
       {!isReplayMode ? (
-        <button
-          type="button"
-          onClick={onAddTask}
-          className="ml-auto rounded-full bg-zinc-950 px-4 py-1.5 text-sm text-white dark:bg-zinc-50 dark:text-zinc-950"
-        >
-          + 업무 추가
-        </button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {isDirty ? (
+            <>
+              <button
+                type="button"
+                disabled={isApplying}
+                onClick={onDiscardDraft}
+                className="rounded-full border border-zinc-300 px-4 py-1.5 text-sm disabled:opacity-50 dark:border-zinc-700"
+              >
+                되돌리기
+              </button>
+              <button
+                type="button"
+                disabled={isApplying}
+                onClick={onApplyDraft}
+                className="rounded-full bg-sky-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+              >
+                {isApplying ? "적용 중…" : "적용하기"}
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            disabled={isApplying}
+            onClick={onAddTask}
+            className="rounded-full bg-zinc-950 px-4 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950"
+          >
+            + 업무 추가
+          </button>
+        </div>
       ) : (
         <span className="ml-auto text-xs text-zinc-500">
           주간 변경 이력 재생 중 · 편집 잠금

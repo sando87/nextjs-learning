@@ -1,18 +1,14 @@
 "use client";
 
-import {
-  createWorkLogAction,
-  deleteWorkLogAction,
-} from "@/app/schedule/actions";
-import { workLogDurationHours } from "@/lib/schedule/work-log-utils";
+import { workLogDurationHours, toHourTimestamp } from "@/lib/schedule/work-log-utils";
+import { newTempId } from "@/lib/schedule/schedule-draft-diff";
 import type { WorkLog } from "@/lib/schedule/types";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 type WorkLogSectionProps = {
-  projectId: string;
   taskId: string;
   workLogs: WorkLog[];
+  onChange: (workLogs: WorkLog[]) => void;
 };
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -41,80 +37,54 @@ function formatLogLabel(log: WorkLog): string {
 }
 
 export default function WorkLogSection({
-  projectId,
   taskId,
   workLogs,
+  onChange,
 }: WorkLogSectionProps) {
-  const router = useRouter();
-  const [extraLogs, setExtraLogs] = useState<WorkLog[]>([]);
-  const [removedIds, setRemovedIds] = useState<string[]>([]);
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [startDate, setStartDate] = useState(localToday);
   const [endDate, setEndDate] = useState(localToday);
   const [startHour, setStartHour] = useState(9);
   const [endHour, setEndHour] = useState(11);
 
-  const logs = useMemo(() => {
-    const known = new Set(workLogs.map((log) => log.id));
-    const merged = [
-      ...workLogs,
-      ...extraLogs.filter((log) => !known.has(log.id)),
-    ].filter((log) => !removedIds.includes(log.id));
-    return merged.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
-  }, [workLogs, extraLogs, removedIds]);
+  const logs = useMemo(
+    () =>
+      [...workLogs].sort((a, b) => a.startedAt.localeCompare(b.startedAt)),
+    [workLogs],
+  );
 
   const total = logs.reduce(
     (sum, log) => sum + workLogDurationHours(log.startedAt, log.endedAt),
     0,
   );
 
-  async function handleAdd() {
-    setPending(true);
+  function handleAdd() {
     setError(null);
-    const fd = new FormData();
-    fd.set("projectId", projectId);
-    fd.set("taskId", taskId);
-    fd.set("startDate", startDate);
-    fd.set("endDate", endDate);
-    fd.set("startHour", String(startHour));
-    fd.set("endHour", String(endHour));
     try {
-      const result = await createWorkLogAction(fd);
-      if (!result.ok) {
-        setError(result.error);
+      const startedAt = toHourTimestamp(startDate, startHour);
+      const endedAt = toHourTimestamp(endDate, endHour);
+      if (endedAt <= startedAt) {
+        setError("종료 시각은 시작 이후여야 합니다");
         return;
       }
-      setExtraLogs((prev) => [...prev, result.workLog]);
-      router.refresh();
+      onChange([
+        ...workLogs,
+        {
+          id: newTempId(),
+          taskId,
+          startedAt,
+          endedAt,
+          note: null,
+        },
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "추가에 실패했습니다");
-    } finally {
-      setPending(false);
     }
   }
 
-  async function handleDelete(workLogId: string) {
-    setPending(true);
+  function handleDelete(workLogId: string) {
     setError(null);
-    setRemovedIds((prev) => [...prev, workLogId]);
-    const fd = new FormData();
-    fd.set("projectId", projectId);
-    fd.set("workLogId", workLogId);
-    try {
-      const result = await deleteWorkLogAction(fd);
-      if (!result.ok) {
-        setRemovedIds((prev) => prev.filter((id) => id !== workLogId));
-        setError(result.error);
-        return;
-      }
-      router.refresh();
-    } catch (err) {
-      setRemovedIds((prev) => prev.filter((id) => id !== workLogId));
-      setError(err instanceof Error ? err.message : "삭제에 실패했습니다");
-    } finally {
-      setPending(false);
-    }
+    onChange(workLogs.filter((log) => log.id !== workLogId));
   }
 
   return (
@@ -134,9 +104,8 @@ export default function WorkLogSection({
               <span>{formatLogLabel(log)}</span>
               <button
                 type="button"
-                disabled={pending}
-                onClick={() => void handleDelete(log.id)}
-                className="text-red-600 hover:underline disabled:opacity-50"
+                onClick={() => handleDelete(log.id)}
+                className="text-red-600 hover:underline"
               >
                 삭제
               </button>
@@ -196,11 +165,10 @@ export default function WorkLogSection({
         </label>
         <button
           type="button"
-          disabled={pending}
-          onClick={() => void handleAdd()}
-          className="col-span-2 rounded-full border border-zinc-300 px-3 py-1.5 text-xs disabled:opacity-50 dark:border-zinc-700"
+          onClick={handleAdd}
+          className="col-span-2 rounded-full border border-zinc-300 px-3 py-1.5 text-xs dark:border-zinc-700"
         >
-          {pending ? "처리 중..." : "작업시간 추가"}
+          작업시간 추가
         </button>
       </div>
 

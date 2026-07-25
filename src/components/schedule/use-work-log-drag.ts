@@ -1,11 +1,7 @@
 "use client";
 
-import {
-  createWorkLogAction,
-  deleteWorkLogAction,
-  updateWorkLogAction,
-} from "@/app/schedule/actions";
 import type { DayColumnLayout } from "@/lib/schedule/day-workday-layout";
+import { newTempId } from "@/lib/schedule/schedule-draft-diff";
 import {
   computeVisibleMoveRange,
   getSlotCount,
@@ -16,7 +12,6 @@ import {
   xToSlotIndex,
 } from "@/lib/schedule/work-log-timeline-utils";
 import type { TimelineColumn, ViewMode, WorkLog } from "@/lib/schedule/types";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type WorkLogDragMode =
@@ -59,7 +54,6 @@ type PendingCreate = {
 const DRAG_THRESHOLD_PX = 5;
 
 type UseWorkLogDragOptions = {
-  projectId: string;
   taskId: string;
   columns: TimelineColumn[];
   columnWidth: number;
@@ -67,6 +61,8 @@ type UseWorkLogDragOptions = {
   workLogs: WorkLog[];
   dayLayouts?: DayColumnLayout[];
   onBarClick?: (workLogId: string, anchor: { x: number; y: number }) => void;
+  /** draft: 해당 업무 workLogs 전체 교체 */
+  onChangeWorkLogs: (taskId: string, workLogs: WorkLog[]) => void;
 };
 
 /** 날짜 경계 클램프 없이 미리보기 범위 계산 (저장 시 근무시 단위로 분할) */
@@ -134,28 +130,7 @@ function computePreview(
   };
 }
 
-function splitTimestamp(ts: string): {
-  date: string;
-  hour: number;
-} {
-  return { date: ts.slice(0, 10), hour: Number(ts.slice(11, 13)) };
-}
-
-function appendWorkLogFormFields(
-  fd: FormData,
-  startedAt: string,
-  endedAt: string,
-) {
-  const start = splitTimestamp(startedAt);
-  const end = splitTimestamp(endedAt);
-  fd.set("startDate", start.date);
-  fd.set("endDate", end.date);
-  fd.set("startHour", String(start.hour));
-  fd.set("endHour", String(end.hour));
-}
-
 export function useWorkLogDrag({
-  projectId,
   taskId,
   columns,
   columnWidth,
@@ -163,20 +138,23 @@ export function useWorkLogDrag({
   workLogs,
   dayLayouts,
   onBarClick,
+  onChangeWorkLogs,
 }: UseWorkLogDragOptions) {
-  const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
   const pendingBarRef = useRef<PendingBar | null>(null);
   const pendingCreateRef = useRef<PendingCreate | null>(null);
   const onBarClickRef = useRef(onBarClick);
   onBarClickRef.current = onBarClick;
+  const onChangeWorkLogsRef = useRef(onChangeWorkLogs);
+  onChangeWorkLogsRef.current = onChangeWorkLogs;
+  const workLogsRef = useRef(workLogs);
+  workLogsRef.current = workLogs;
 
   const [preview, setPreview] = useState<WorkLogPreview | null>(null);
   const [draggingWorkLogId, setDraggingWorkLogId] = useState<string | null>(
     null,
   );
-  const [pending, setPending] = useState(false);
 
   const slotCount = getSlotCount(columns, viewMode);
 
@@ -253,7 +231,7 @@ export function useWorkLogDrag({
   }, []);
 
   const persist = useCallback(
-    async (state: DragState, range: WorkLogPreview) => {
+    (state: DragState, range: WorkLogPreview) => {
       // 날짜를 넘기면 헤더 근무시 단위로 잘라 여러 로그로 저장
       const segments = splitSlotsByDayWorkHours(
         range.startSlot,
@@ -262,83 +240,83 @@ export function useWorkLogDrag({
         columns.length,
       );
 
-      setPending(true);
-      try {
-        if (segments.length === 0) {
-          if (state.mode !== "create" && state.workLogId) {
-            const fd = new FormData();
-            fd.set("projectId", projectId);
-            fd.set("workLogId", state.workLogId);
-            await deleteWorkLogAction(fd);
-          }
-          return;
+      const current = workLogsRef.current;
+
+      if (segments.length === 0) {
+        if (state.mode !== "create" && state.workLogId) {
+          onChangeWorkLogsRef.current(
+            taskId,
+            current.filter((l) => l.id !== state.workLogId),
+          );
         }
-
-        const timestamped = segments.map((seg) =>
-          slotsToTimestamps(
-            columns,
-            seg.startSlot,
-            seg.endExclusiveSlot,
-            viewMode,
-          ),
-        );
-
-        const valid = timestamped.filter(
-          (t) => !shouldDeleteWorkLog(t.startedAt, t.endedAt),
-        );
-        if (valid.length === 0) {
-          if (state.mode !== "create" && state.workLogId) {
-            const fd = new FormData();
-            fd.set("projectId", projectId);
-            fd.set("workLogId", state.workLogId);
-            await deleteWorkLogAction(fd);
-          }
-          return;
-        }
-
-        if (state.mode === "create") {
-          for (const { startedAt, endedAt } of valid) {
-            const fd = new FormData();
-            fd.set("projectId", projectId);
-            fd.set("taskId", taskId);
-            appendWorkLogFormFields(fd, startedAt, endedAt);
-            const result = await createWorkLogAction(fd);
-            if (!result.ok) console.error(result.error);
-          }
-          return;
-        }
-
-        if (!state.workLogId) return;
-        const log = workLogs.find((l) => l.id === state.workLogId);
-        const note = log?.note ?? "";
-
-        const [first, ...rest] = valid;
-        const updateFd = new FormData();
-        updateFd.set("projectId", projectId);
-        updateFd.set("workLogId", state.workLogId);
-        appendWorkLogFormFields(updateFd, first.startedAt, first.endedAt);
-        updateFd.set("note", note);
-        const updateResult = await updateWorkLogAction(updateFd);
-        if (!updateResult.ok) {
-          console.error(updateResult.error);
-          return;
-        }
-
-        for (const { startedAt, endedAt } of rest) {
-          const fd = new FormData();
-          fd.set("projectId", projectId);
-          fd.set("taskId", taskId);
-          appendWorkLogFormFields(fd, startedAt, endedAt);
-          fd.set("note", note);
-          const result = await createWorkLogAction(fd);
-          if (!result.ok) console.error(result.error);
-        }
-      } finally {
-        setPending(false);
-        router.refresh();
+        return;
       }
+
+      const timestamped = segments.map((seg) =>
+        slotsToTimestamps(
+          columns,
+          seg.startSlot,
+          seg.endExclusiveSlot,
+          viewMode,
+        ),
+      );
+
+      const valid = timestamped.filter(
+        (t) => !shouldDeleteWorkLog(t.startedAt, t.endedAt),
+      );
+      if (valid.length === 0) {
+        if (state.mode !== "create" && state.workLogId) {
+          onChangeWorkLogsRef.current(
+            taskId,
+            current.filter((l) => l.id !== state.workLogId),
+          );
+        }
+        return;
+      }
+
+      if (state.mode === "create") {
+        const created: WorkLog[] = valid.map(({ startedAt, endedAt }) => ({
+          id: newTempId(),
+          taskId,
+          startedAt,
+          endedAt,
+          note: null,
+        }));
+        onChangeWorkLogsRef.current(taskId, [...current, ...created]);
+        return;
+      }
+
+      if (!state.workLogId) return;
+      const log = current.find((l) => l.id === state.workLogId);
+      const note = log?.note ?? null;
+
+      const [first, ...rest] = valid;
+      let next = current.map((l) =>
+        l.id === state.workLogId
+          ? {
+              ...l,
+              startedAt: first.startedAt,
+              endedAt: first.endedAt,
+              note,
+            }
+          : l,
+      );
+
+      for (const { startedAt, endedAt } of rest) {
+        next = [
+          ...next,
+          {
+            id: newTempId(),
+            taskId,
+            startedAt,
+            endedAt,
+            note,
+          },
+        ];
+      }
+      onChangeWorkLogsRef.current(taskId, next);
     },
-    [columns, dayLayouts, projectId, taskId, router, viewMode, workLogs],
+    [columns, dayLayouts, taskId, viewMode],
   );
 
   const endDrag = useCallback(() => {
@@ -348,7 +326,7 @@ export function useWorkLogDrag({
     setDraggingWorkLogId(null);
     if (!state) return;
     const range = computePreview(state, slotCount, dayLayouts);
-    void persist(state, range);
+    persist(state, range);
   }, [dayLayouts, persist, slotCount]);
 
   useEffect(() => {
@@ -418,14 +396,14 @@ export function useWorkLogDrag({
 
   const startCreate = useCallback(
     (clientX: number, clientY: number) => {
-      if (pending || pendingBarRef.current || dragRef.current) return;
+      if (pendingBarRef.current || dragRef.current) return;
       pendingCreateRef.current = {
         anchorSlot: slotAt(clientX),
         startX: clientX,
         startY: clientY,
       };
     },
-    [pending, slotAt],
+    [slotAt],
   );
 
   const startBarPointerDown = useCallback(
@@ -435,7 +413,6 @@ export function useWorkLogDrag({
       clientX: number,
       clientY: number,
     ) => {
-      if (pending) return;
       const log = workLogs.find((l) => l.id === workLogId);
       if (!log) return;
       const range = workLogToSlotRange(
@@ -457,13 +434,13 @@ export function useWorkLogDrag({
         startY: clientY,
       };
     },
-    [columns, pending, slotAt, viewMode, workLogs],
+    [columns, slotAt, viewMode, workLogs],
   );
 
   return {
     containerRef,
     preview,
-    pending,
+    pending: false,
     draggingWorkLogId,
     startCreate,
     startBarPointerDown,

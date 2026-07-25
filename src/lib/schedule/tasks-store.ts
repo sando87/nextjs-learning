@@ -159,6 +159,8 @@ export type CreateTaskInput = {
   startDate?: string | null;
   endDate?: string | null;
   priority?: number;
+  /** draft 일괄 적용 시 명시. 없으면 맨 끝 +10 */
+  sortOrder?: number;
 };
 
 export async function createTask(input: CreateTaskInput): Promise<Task> {
@@ -169,16 +171,19 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
 
   const supabase = await createClient();
 
-  const { data: maxOrder } = await supabase
-    .from("tasks")
-    .select("sort_order")
-    .eq("project_id", input.projectId)
-    .order("sort_order", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  let sortOrder = input.sortOrder;
+  if (sortOrder === undefined) {
+    const { data: maxOrder } = await supabase
+      .from("tasks")
+      .select("sort_order")
+      .eq("project_id", input.projectId)
+      .order("sort_order", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  // gap 10: 중간값 삽입을 위해 신규는 항상 끝에 +10
-  const sortOrder = (maxOrder?.sort_order ?? 0) + 10;
+    // gap 10: 중간값 삽입을 위해 신규는 항상 끝에 +10
+    sortOrder = (maxOrder?.sort_order ?? 0) + 10;
+  }
 
   const { data, error } = await supabase
     .from("tasks")
@@ -239,6 +244,7 @@ export type UpdateTaskInput = {
   startDate?: string | null;
   endDate?: string | null;
   priority?: number;
+  sortOrder?: number;
 };
 
 export async function updateTask(
@@ -265,6 +271,7 @@ export async function updateTask(
     start_date?: string | null;
     end_date?: string | null;
     priority?: number;
+    sort_order?: number;
     updated_at: string;
   } = {
     updated_at: new Date().toISOString(),
@@ -282,6 +289,7 @@ export async function updateTask(
   if (input.startDate !== undefined) payload.start_date = input.startDate;
   if (input.endDate !== undefined) payload.end_date = input.endDate;
   if (input.priority !== undefined) payload.priority = input.priority;
+  if (input.sortOrder !== undefined) payload.sort_order = input.sortOrder;
 
   const { data, error } = await supabase
     .from("tasks")
