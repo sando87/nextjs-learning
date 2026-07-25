@@ -224,6 +224,7 @@ export default function TaskForm({
               taskId={task.id}
               workLogs={task.workLogs}
               onChange={onChangeWorkLogs}
+              status={task.status}
             />
           </div>
         ) : null}

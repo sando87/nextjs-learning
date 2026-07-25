@@ -33,14 +33,25 @@ export type PlanBarPlacement = {
 /**
  * 계획 일정: startDate 00:00 ~ endDate 다음날 00:00 (종료일 inclusive)
  * 주/월 컬럼 안 실제 일 비율로 left/width 계산
+ * columnWidths가 있으면 일 뷰처럼 열마다 다른 너비 사용
  */
 export function getPlanBarPlacement(
   startDate: string | null,
   endDate: string | null,
   columns: TimelineColumn[],
   columnWidth: number,
+  columnWidths?: number[],
 ): PlanBarPlacement | null {
   if (!startDate || !endDate || columns.length === 0) return null;
+
+  const widths =
+    columnWidths && columnWidths.length === columns.length
+      ? columnWidths
+      : columns.map(() => columnWidth);
+
+  const colLeft = (index: number) =>
+    widths.slice(0, index).reduce((sum, w) => sum + w, 0);
+  const totalWidth = widths.reduce((sum, w) => sum + w, 0);
 
   const startDt = parseDate(startDate);
   const endExclusiveDt = addDays(parseDate(endDate), 1);
@@ -52,7 +63,7 @@ export function getPlanBarPlacement(
       if (spanMs <= 0) continue;
       if (dt >= start && dt < endExclusive) {
         const frac = (dt.getTime() - start.getTime()) / spanMs;
-        return i * columnWidth + frac * columnWidth;
+        return colLeft(i) + frac * widths[i];
       }
     }
     return null;
@@ -64,7 +75,7 @@ export function getPlanBarPlacement(
   if (right == null) {
     const lastEnd = columnRange(columns[columns.length - 1]).endExclusive;
     if (endExclusiveDt.getTime() === lastEnd.getTime()) {
-      right = columns.length * columnWidth;
+      right = totalWidth;
     }
   }
 
@@ -80,7 +91,7 @@ export function getPlanBarPlacement(
   if (clippedRight == null) {
     const lastEnd = columnRange(columns[columns.length - 1]).endExclusive;
     if (endExclusiveDt > lastEnd && startDt < lastEnd) {
-      clippedRight = columns.length * columnWidth;
+      clippedRight = totalWidth;
     }
   }
 

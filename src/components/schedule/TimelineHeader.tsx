@@ -25,6 +25,16 @@ type TimelineHeaderProps = {
 
 const TODAY_COL_BG = "bg-rose-50/90 dark:bg-rose-950/45";
 const TODAY_BAND_BG = "bg-rose-200/90 dark:bg-rose-800/55";
+/** 일요일 날짜 라벨 */
+const WEEKEND_TEXT = "text-red-600 dark:text-red-400";
+const DEFAULT_TICK_TEXT = "text-zinc-500 dark:text-zinc-400";
+
+/** YYYY-MM-DD → 일요일(0) */
+function isSundayDate(dateStr: string): boolean {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return false;
+  return new Date(y, m - 1, d).getDay() === 0;
+}
 
 function DayHourTicks({
   startHour,
@@ -64,13 +74,19 @@ function DayHourTicks({
 
 function WeekDayTicks({ startDate }: { startDate: string }) {
   const [y, m, d] = startDate.split("-").map(Number);
-  const days: { key: string; label: number; offset: number }[] = [];
+  const days: {
+    key: string;
+    label: number;
+    offset: number;
+    sunday: boolean;
+  }[] = [];
   for (let i = 0; i < 7; i++) {
     const date = new Date(y, m - 1, d + i);
     days.push({
       key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`,
       label: date.getDate(),
       offset: i,
+      sunday: date.getDay() === 0,
     });
   }
 
@@ -79,9 +95,9 @@ function WeekDayTicks({ startDate }: { startDate: string }) {
       {days.map((day) => (
         <span
           key={day.key}
-          className={`absolute top-0.5 text-[9px] leading-none font-normal text-zinc-500 dark:text-zinc-400 ${
-            day.offset === 0 ? "left-0" : "-translate-x-1/2"
-          }`}
+          className={`absolute top-0.5 text-[9px] leading-none font-normal ${
+            day.sunday ? WEEKEND_TEXT : DEFAULT_TICK_TEXT
+          } ${day.offset === 0 ? "left-0" : "-translate-x-1/2"}`}
           style={
             day.offset === 0 ? undefined : { left: `${(day.offset / 7) * 100}%` }
           }
@@ -106,19 +122,22 @@ function MonthSubTicks({
 
   return (
     <div className="relative mt-0.5 h-3.5 border-t border-zinc-300 dark:border-zinc-600">
-      {ticks.map((tick) => (
-        <span
-          key={tick.key}
-          className={`absolute top-0.5 text-[9px] leading-none font-normal text-zinc-500 dark:text-zinc-400 ${
-            tick.frac === 0 ? "left-0" : "-translate-x-1/2"
-          }`}
-          style={
-            tick.frac === 0 ? undefined : { left: `${tick.frac * 100}%` }
-          }
-        >
-          {tick.label}
-        </span>
-      ))}
+      {ticks.map((tick) => {
+        const sunday = mode === "day" && isSundayDate(tick.key);
+        return (
+          <span
+            key={tick.key}
+            className={`absolute top-0.5 text-[9px] leading-none font-normal ${
+              sunday ? WEEKEND_TEXT : DEFAULT_TICK_TEXT
+            } ${tick.frac === 0 ? "left-0" : "-translate-x-1/2"}`}
+            style={
+              tick.frac === 0 ? undefined : { left: `${tick.frac * 100}%` }
+            }
+          >
+            {tick.label}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -185,7 +204,13 @@ export default function TimelineHeader({
             ) : null}
             {isDayView ? (
               <div className="relative flex flex-col overflow-hidden">
-                <span className="leading-tight truncate">{col.label}</span>
+                <span
+                  className={`leading-tight truncate ${
+                    isSundayDate(col.startDate) ? WEEKEND_TEXT : ""
+                  }`}
+                >
+                  {col.label}
+                </span>
                 {showDayHourTicks ? (
                   <DayHourTicks
                     startHour={startHour}

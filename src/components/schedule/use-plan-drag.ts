@@ -41,6 +41,8 @@ type UsePlanDragOptions = {
   taskId: string;
   columns: TimelineColumn[];
   columnWidth: number;
+  /** 일 뷰 가변 열 너비 */
+  columnWidths?: number[];
   startDate: string | null;
   endDate: string | null;
   enabled: boolean;
@@ -95,6 +97,7 @@ export function usePlanDrag({
   taskId,
   columns,
   columnWidth,
+  columnWidths,
   startDate,
   endDate,
   enabled,
@@ -116,9 +119,15 @@ export function usePlanDrag({
     (clientX: number) => {
       const rect = containerRef.current?.getBoundingClientRect();
       if (!rect) return 0;
-      return xToPlanDaySlot(clientX, rect.left, columnWidth, columns);
+      return xToPlanDaySlot(
+        clientX,
+        rect.left,
+        columnWidth,
+        columns,
+        columnWidths,
+      );
     },
-    [columnWidth, columns],
+    [columnWidth, columnWidths, columns],
   );
 
   const activateBarDrag = useCallback((pendingBar: PendingBar) => {
@@ -263,6 +272,7 @@ export function usePlanDrag({
           dates.endDate,
           columns,
           columnWidth,
+          columnWidths,
         );
       })()
     : null;

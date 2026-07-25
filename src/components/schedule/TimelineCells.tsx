@@ -135,13 +135,29 @@ export default function TimelineCells({
     isDayView && dayLayouts
       ? totalDayLayoutsWidth(dayLayouts)
       : columns.length * columnWidth;
-  const isWorkLogEditable = !readOnly && viewMode === "day" && !!onChangeWorkLogs;
+  /** 작업시간: 일 뷰 + 진행중/완료만 */
+  const canEditWorkLogs =
+    task.status === "doing" || task.status === "done";
+  const isWorkLogEditable =
+    !readOnly &&
+    isDayView &&
+    canEditWorkLogs &&
+    !!onChangeWorkLogs;
   const isMemoView = isWorkLogEditable;
+  /** 계획: 주·월 항상, 일 뷰에서는 예정만 편집 */
   const isPlanEditable =
     !readOnly &&
-    (viewMode === "week" || viewMode === "month") &&
-    !!onChangeDates;
-  const showPlan = viewMode === "week" || viewMode === "month";
+    !!onChangeDates &&
+    (viewMode === "week" ||
+      viewMode === "month" ||
+      (isDayView && task.status === "planned"));
+  /** 일·주·월 모두 계획 바 표시 (편집은 isPlanEditable) */
+  const showPlan =
+    viewMode === "day" || viewMode === "week" || viewMode === "month";
+  const planColumnWidths =
+    isDayView && dayLayouts
+      ? dayLayouts.map((l) => l.width)
+      : undefined;
   const {
     selectedWorkLogId,
     editingNoteId,
@@ -332,6 +348,7 @@ export default function TimelineCells({
     taskId: task.id,
     columns,
     columnWidth,
+    columnWidths: planColumnWidths,
     startDate: task.startDate,
     endDate: task.endDate,
     enabled: isPlanEditable,
@@ -383,9 +400,17 @@ export default function TimelineCells({
             task.endDate,
             columns,
             columnWidth,
+            planColumnWidths,
           )
         : null,
-    [showPlan, task.startDate, task.endDate, columns, columnWidth],
+    [
+      showPlan,
+      task.startDate,
+      task.endDate,
+      columns,
+      columnWidth,
+      planColumnWidths,
+    ],
   );
 
   const workLogPreviewSegment =

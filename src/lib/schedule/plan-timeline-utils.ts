@@ -49,26 +49,38 @@ export function xToPlanDaySlot(
   containerLeft: number,
   columnWidth: number,
   columns: TimelineColumn[],
+  /** 일 뷰 가변 열 너비. 없으면 columnWidth 균등 */
+  columnWidths?: number[],
 ): number {
   if (columns.length === 0) return 0;
 
   const x = clientX - containerLeft;
-  const colIndex = Math.max(
-    0,
-    Math.min(columns.length - 1, Math.floor(x / columnWidth)),
-  );
-  const fracInCol = Math.max(
-    0,
-    Math.min(0.9999, (x - colIndex * columnWidth) / columnWidth),
-  );
+  const widths =
+    columnWidths && columnWidths.length === columns.length
+      ? columnWidths
+      : columns.map(() => columnWidth);
 
-  let slotBase = 0;
-  for (let i = 0; i < colIndex; i++) {
-    slotBase += daysInColumn(columns[i]);
+  let colIndex = 0;
+  let xCursor = 0;
+  for (let i = 0; i < widths.length; i++) {
+    const next = xCursor + widths[i];
+    if (x < next || i === widths.length - 1) {
+      colIndex = i;
+      const fracInCol = Math.max(
+        0,
+        Math.min(0.9999, (x - xCursor) / Math.max(widths[i], 1)),
+      );
+      let slotBase = 0;
+      for (let j = 0; j < colIndex; j++) {
+        slotBase += daysInColumn(columns[j]);
+      }
+      const n = daysInColumn(columns[colIndex]);
+      const dayInCol = Math.max(0, Math.min(n - 1, Math.floor(fracInCol * n)));
+      return slotBase + dayInCol;
+    }
+    xCursor = next;
   }
-  const n = daysInColumn(columns[colIndex]);
-  const dayInCol = Math.max(0, Math.min(n - 1, Math.floor(fracInCol * n)));
-  return slotBase + dayInCol;
+  return 0;
 }
 
 export function planSlotsToDates(

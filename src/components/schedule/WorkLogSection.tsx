@@ -2,13 +2,15 @@
 
 import { workLogDurationHours, toHourTimestamp } from "@/lib/schedule/work-log-utils";
 import { newTempId } from "@/lib/schedule/schedule-draft-diff";
-import type { WorkLog } from "@/lib/schedule/types";
+import type { TaskStatus, WorkLog } from "@/lib/schedule/types";
 import { useMemo, useState } from "react";
 
 type WorkLogSectionProps = {
   taskId: string;
   workLogs: WorkLog[];
   onChange: (workLogs: WorkLog[]) => void;
+  /** 진행중·완료만 편집 가능 */
+  status: TaskStatus;
 };
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -40,7 +42,9 @@ export default function WorkLogSection({
   taskId,
   workLogs,
   onChange,
+  status,
 }: WorkLogSectionProps) {
+  const editable = status === "doing" || status === "done";
   const [error, setError] = useState<string | null>(null);
   const [startDate, setStartDate] = useState(localToday);
   const [endDate, setEndDate] = useState(localToday);
@@ -59,6 +63,7 @@ export default function WorkLogSection({
   );
 
   function handleAdd() {
+    if (!editable) return;
     setError(null);
     try {
       const startedAt = toHourTimestamp(startDate, startHour);
@@ -83,6 +88,7 @@ export default function WorkLogSection({
   }
 
   function handleDelete(workLogId: string) {
+    if (!editable) return;
     setError(null);
     onChange(workLogs.filter((log) => log.id !== workLogId));
   }
@@ -94,6 +100,12 @@ export default function WorkLogSection({
         <span className="text-xs text-zinc-500">합계 {total}h</span>
       </div>
 
+      {!editable ? (
+        <p className="mb-3 text-xs text-zinc-500">
+          작업시간은 진행중·완료 상태에서만 추가·변경할 수 있습니다.
+        </p>
+      ) : null}
+
       {logs.length > 0 ? (
         <ul className="mb-3 max-h-36 space-y-1 overflow-y-auto">
           {logs.map((log) => (
@@ -102,13 +114,15 @@ export default function WorkLogSection({
               className="flex items-center justify-between gap-2 text-xs"
             >
               <span>{formatLogLabel(log)}</span>
-              <button
-                type="button"
-                onClick={() => handleDelete(log.id)}
-                className="text-red-600 hover:underline"
-              >
-                삭제
-              </button>
+              {editable ? (
+                <button
+                  type="button"
+                  onClick={() => handleDelete(log.id)}
+                  className="text-red-600 hover:underline"
+                >
+                  삭제
+                </button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -116,61 +130,63 @@ export default function WorkLogSection({
         <p className="mb-3 text-xs text-zinc-500">기록이 없습니다.</p>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex flex-col gap-1 text-xs">
-          <span>시작일</span>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-xs">
-          <span>시작 시</span>
-          <select
-            value={startHour}
-            onChange={(e) => setStartHour(Number(e.target.value))}
-            className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
+      {editable ? (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-1 text-xs">
+            <span>시작일</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            <span>시작 시</span>
+            <select
+              value={startHour}
+              onChange={(e) => setStartHour(Number(e.target.value))}
+              className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {String(h).padStart(2, "0")}:00
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            <span>종료일</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs">
+            <span>종료 시</span>
+            <select
+              value={endHour}
+              onChange={(e) => setEndHour(Number(e.target.value))}
+              className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
+            >
+              {HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {String(h).padStart(2, "0")}:00
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={handleAdd}
+            className="col-span-2 rounded-full border border-zinc-300 px-3 py-1.5 text-xs dark:border-zinc-700"
           >
-            {HOURS.map((h) => (
-              <option key={h} value={h}>
-                {String(h).padStart(2, "0")}:00
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs">
-          <span>종료일</span>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-xs">
-          <span>종료 시</span>
-          <select
-            value={endHour}
-            onChange={(e) => setEndHour(Number(e.target.value))}
-            className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
-          >
-            {HOURS.map((h) => (
-              <option key={h} value={h}>
-                {String(h).padStart(2, "0")}:00
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          onClick={handleAdd}
-          className="col-span-2 rounded-full border border-zinc-300 px-3 py-1.5 text-xs dark:border-zinc-700"
-        >
-          작업시간 추가
-        </button>
-      </div>
+            작업시간 추가
+          </button>
+        </div>
+      ) : null}
 
       {error ? <p className="mt-2 text-xs text-red-600">{error}</p> : null}
     </section>

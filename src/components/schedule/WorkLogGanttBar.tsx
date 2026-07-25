@@ -68,11 +68,13 @@ export default function WorkLogGanttBar({
       data-work-log-bar={workLogId}
       className={`absolute top-1/2 h-5 -translate-y-1/2 ${
         isPreview ? "opacity-60" : ""
-      } ${selected && !isPreview ? "z-10" : ""}`}
+      } ${selected && !isPreview ? "z-10" : ""} ${
+        !interactive && !isPreview ? "pointer-events-none" : ""
+      }`}
       style={{ left, width: Math.max(width, 3) }}
       title={!editingNote && noteText ? noteText : undefined}
       onPointerDown={(e) => {
-        if (disabled || isPreview || editingNote) return;
+        if (disabled || isPreview || editingNote || !interactive) return;
         e.stopPropagation();
         // 다른 바 선택 시 이전 선택/편집/드래그를 즉시 중단
         if (!selected) {
@@ -87,7 +89,7 @@ export default function WorkLogGanttBar({
         }
       }}
       onClick={(e) => {
-        if (disabled || isPreview || editingNote) return;
+        if (disabled || isPreview || editingNote || !interactive) return;
         e.stopPropagation();
         // 선택 상태 클릭(드래그 없음)은 훅 → onEditNote
         if (selected && canDrag) return;
