@@ -42,8 +42,8 @@ import {
 } from "@/lib/schedule/types";
 
 import {
-  TIMELINE_COLUMN_CLASS,
   timelineColumnBox,
+  timelineColumnClass,
 } from "@/components/schedule/timeline-column-box";
 import { useWorkLogSelection } from "@/components/schedule/work-log-selection-context";
 import { useCallback, useEffect, useMemo } from "react";
@@ -593,7 +593,7 @@ export default function TimelineCells({
           return (
             <div
               key={col.key}
-              className={`${TIMELINE_COLUMN_CLASS} h-full ${
+              className={`${timelineColumnClass(index === columns.length - 1)} h-full ${
                 dayTodayBg ? TODAY_COL_BG : ""
               }`}
               style={timelineColumnBox(width)}

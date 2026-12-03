@@ -12,8 +12,8 @@ import {
   getWeekDayTickVisible,
 } from "@/lib/schedule/timeline-utils";
 import {
-  TIMELINE_COLUMN_CLASS,
   timelineColumnBox,
+  timelineColumnClass,
 } from "@/components/schedule/timeline-column-box";
 
 type TimelineHeaderProps = {
@@ -206,7 +206,7 @@ export default function TimelineHeader({
           return (
             <div
               key={col.key}
-              className={`${TIMELINE_COLUMN_CLASS} ${
+              className={`${timelineColumnClass(index === columns.length - 1)} ${
                 dayTodayBg ? TODAY_COL_BG : ""
               } ${useStackedHeader ? "py-1 text-xs" : "py-2 text-xs"} ${
                 onSeekClick

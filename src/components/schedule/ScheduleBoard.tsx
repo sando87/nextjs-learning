@@ -907,7 +907,8 @@ export default function ScheduleBoard({
           }`}
         >
           <ReplayPlayhead left={playheadOffset} visible={isReplayMode} />
-          <table className="w-max min-w-full border-collapse text-sm">
+          {/* min-w-full이면 남는 너비가 마지막 타임라인 칸으로 들어가 끝 칸만 넓어진다. */}
+          <table className="w-max border-collapse text-sm">
             <thead>
               <tr>
                 {metaHeaders.map((col) => {

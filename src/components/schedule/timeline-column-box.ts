@@ -1,9 +1,14 @@
 /**
  * 헤더와 차트는 같은 칸 박스여야 세로선이 이어진다.
- * th 경계와 colspan 안 div 경계를 섞으면 선이 어긋난다.
+ * 마지막 칸의 오른쪽 선은 표 셀 border가 그린다.
+ * :last-child는 쓸 수 없다. 차트 칸 뒤에 바가 붙어 마지막 칸이 아니게 된다.
  */
-export const TIMELINE_COLUMN_CLASS =
-  "relative box-border shrink-0 border-r border-zinc-300 last:border-r-0 dark:border-zinc-700";
+const COLUMN_BOX = "relative box-border shrink-0";
+const COLUMN_RULE = "border-r border-zinc-300 dark:border-zinc-700";
+
+export function timelineColumnClass(isLast: boolean) {
+  return isLast ? COLUMN_BOX : `${COLUMN_BOX} ${COLUMN_RULE}`;
+}
 
 export function timelineColumnBox(width: number) {
   return {
