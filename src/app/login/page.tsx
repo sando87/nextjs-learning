@@ -4,7 +4,7 @@ import { login } from "@/app/auth/actions";
 
 export const metadata: Metadata = {
   title: "Login | nextjs-learning",
-  description: "로그인 페이지",
+  description: "Sign in page",
 };
 
 export default function LoginPage() {
@@ -15,14 +15,14 @@ export default function LoginPage() {
           Login
         </h1>
         <p className="text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-          이메일과 비밀번호로 로그인하세요.
+          Sign in with your email and password.
         </p>
         <AuthForm
           action={login}
-          submitLabel="로그인"
-          footerText="계정이 없으신가요?"
+          submitLabel="Log in"
+          footerText="Need an account?"
           footerHref="/signup"
-          footerLinkLabel="회원가입"
+          footerLinkLabel="Sign up"
         />
       </main>
     </div>

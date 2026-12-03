@@ -59,6 +59,13 @@ type TaskMetaCellsProps = {
 const cellClass =
   "border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-700";
 
+/** Closed value stays dark on colored fills; options use the global select colors. */
+const statusSelectClass =
+  "w-full cursor-pointer bg-transparent text-sm font-semibold text-zinc-950 outline-none disabled:cursor-default disabled:opacity-100";
+
+const metaSelectClass =
+  "w-full cursor-pointer bg-transparent text-sm font-semibold text-zinc-950 outline-none disabled:cursor-default disabled:opacity-100 dark:text-zinc-50";
+
 /** border 틈을 막기 위해 배경을 1px 바깥까지 깔음 */
 const stickyShell =
   "sticky z-10 relative before:pointer-events-none before:absolute before:-inset-px before:-z-10";
@@ -107,7 +114,7 @@ export default function TaskMetaCells({
   onEdit,
   onPatchTask,
   dragMode = "none",
-  dragTitle = "드래그하여 순서 변경",
+  dragTitle = "Drag to reorder",
   depth = 0,
   hasChildren = false,
   collapsed = false,
@@ -227,9 +234,9 @@ export default function TaskMetaCells({
                 : "cursor-default text-zinc-300 dark:text-zinc-600"
                 }`}
               aria-label={
-                hasChildren ? (collapsed ? "펼치기" : "접기") : undefined
+                hasChildren ? (collapsed ? "Expand" : "Collapse") : undefined
               }
-              title={hasChildren ? (collapsed ? "펼치기" : "접기") : undefined}
+              title={hasChildren ? (collapsed ? "Expand" : "Collapse") : undefined}
             >
               {hasChildren ? (collapsed ? "▸" : "▾") : "▸"}
             </button>
@@ -271,7 +278,7 @@ export default function TaskMetaCells({
               }}
               onKeyDown={onTitleKeyDown}
               className="min-w-0 flex-1 rounded bg-transparent px-0.5 text-left font-medium outline-none ring-1 ring-sky-400"
-              aria-label="업무 이름"
+              aria-label="Task name"
             />
           ) : (
             <button
@@ -335,7 +342,7 @@ export default function TaskMetaCells({
                 assignee: profile,
               });
             }}
-            className="w-full bg-transparent text-xs outline-none disabled:cursor-default disabled:opacity-100"
+            className={metaSelectClass}
           >
             <option value="">-</option>
             {members.map((m) => (
@@ -366,7 +373,7 @@ export default function TaskMetaCells({
               setStatus(next);
               onPatchTask?.(task.id, { status: next });
             }}
-            className="w-full bg-transparent text-xs outline-none disabled:cursor-default disabled:opacity-100"
+            className={status === "planned" ? metaSelectClass : statusSelectClass}
           >
             {TASK_STATUSES.map((s) => (
               <option key={s} value={s}>

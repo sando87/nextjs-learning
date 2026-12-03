@@ -508,7 +508,7 @@ export default function TimelineCells({
           <PlanGanttBar
             left={planPlacement.left}
             width={planPlacement.width}
-            title={`계획 ${task.startDate}–${task.endDate}`}
+            title={`Plan ${task.startDate}–${task.endDate}`}
             interactive={isPlanEditable}
             disabled={pending}
             onBarPointerDown={
@@ -521,7 +521,7 @@ export default function TimelineCells({
           <PlanGanttBar
             left={planPreviewPlacement.left}
             width={planPreviewPlacement.width}
-            title="계획 미리보기"
+            title="Plan preview"
             isPreview
             disabled
             interactive={false}

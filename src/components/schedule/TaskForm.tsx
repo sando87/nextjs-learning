@@ -89,28 +89,28 @@ export default function TaskForm({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white p-5 dark:bg-zinc-950">
         <h2 className="text-lg font-semibold">
-          {isEdit ? "업무 수정" : "업무 추가"}
+          {isEdit ? "Edit task" : "Add task"}
         </h2>
 
         <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
           <label className="flex flex-col gap-1 text-sm">
-            <span>업무명 (WorkUnit)</span>
+            <span>Title (WorkUnit)</span>
             <input
               name="title"
               required
               defaultValue={task?.title ?? ""}
-              className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-black"
+              className="rounded border border-zinc-300 bg-white px-3 py-2 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
             />
           </label>
 
           <label className="flex flex-col gap-1 text-sm">
-            <span>담당자 (Worker)</span>
+            <span>Assignee (Worker)</span>
             <select
               name="assigneeId"
               defaultValue={task?.assigneeId ?? ""}
-              className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-black"
+              className="rounded border border-zinc-300 bg-white px-3 py-2 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
             >
-              <option value="">미지정</option>
+              <option value="">Unassigned</option>
               {members.map((m) => (
                 <option key={m.userId} value={m.userId}>
                   {m.profile.displayName}
@@ -120,11 +120,11 @@ export default function TaskForm({
           </label>
 
           <label className="flex flex-col gap-1 text-sm">
-            <span>상태</span>
+            <span>Status</span>
             <select
               name="status"
               defaultValue={task?.status ?? "planned"}
-              className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-black"
+              className="rounded border border-zinc-300 bg-white px-3 py-2 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
             >
               {TASK_STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -136,38 +136,38 @@ export default function TaskForm({
 
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1 text-sm">
-              <span>시작일</span>
+              <span>Start date</span>
               <input
                 type="date"
                 name="startDate"
                 defaultValue={task?.startDate ?? ""}
-                className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-black"
+                className="rounded border border-zinc-300 bg-white px-3 py-2 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
               />
             </label>
             <label className="flex flex-col gap-1 text-sm">
-              <span>종료일</span>
+              <span>End date</span>
               <input
                 type="date"
                 name="endDate"
                 defaultValue={task?.endDate ?? ""}
-                className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-black"
+                className="rounded border border-zinc-300 bg-white px-3 py-2 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
               />
             </label>
           </div>
 
           <label className="flex flex-col gap-1 text-sm">
-            <span>우선순위 (낮을수록 높음)</span>
+            <span>Priority (lower is higher)</span>
             <input
               type="number"
               name="priority"
               defaultValue={task?.priority ?? 100}
-              className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-black"
+              className="rounded border border-zinc-300 bg-white px-3 py-2 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
             />
           </label>
 
           {tags.length > 0 ? (
             <fieldset className="text-sm">
-              <legend className="mb-1">태그</legend>
+              <legend className="mb-1">Tags</legend>
               <div className="flex flex-wrap gap-2">
                 {tags.map((tag) => (
                   <label key={tag.id} className="flex items-center gap-1 text-xs">
@@ -196,14 +196,14 @@ export default function TaskForm({
               type="submit"
               className="rounded-full bg-zinc-950 px-5 py-2 text-sm text-white dark:bg-zinc-50 dark:text-zinc-950"
             >
-              {isEdit ? "저장" : "추가"}
+              {isEdit ? "Save" : "Add"}
             </button>
             <button
               type="button"
               onClick={onClose}
               className="rounded-full border border-zinc-300 px-5 py-2 text-sm dark:border-zinc-700"
             >
-              취소
+              Cancel
             </button>
             {isEdit && onDelete ? (
               <button
@@ -211,7 +211,7 @@ export default function TaskForm({
                 onClick={handleDelete}
                 className="ml-auto text-sm text-red-600 hover:underline"
               >
-                삭제
+                Delete
               </button>
             ) : null}
           </div>

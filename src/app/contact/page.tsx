@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Contact | nextjs-learning",
-  description: "Next.js 학습 프로젝트 연락처 페이지",
+  description: "Contact page for this Next.js learning project",
 };
 
 export default function ContactPage() {
@@ -13,7 +13,7 @@ export default function ContactPage() {
           Contact
         </h1>
         <p className="text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-          학습 중 궁금한 점이 있으면 아래 정보로 연락해 주세요.
+          Questions while learning? Use the details below.
         </p>
         <ul className="space-y-3 text-zinc-600 dark:text-zinc-400">
           <li>

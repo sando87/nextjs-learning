@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Profile | nextjs-learning",
-  description: "로그인한 사용자 프로필",
+  description: "Profile for the signed-in user",
 };
 
 export default async function ProfilePage() {
@@ -24,7 +24,7 @@ export default async function ProfilePage() {
           Profile
         </h1>
         <p className="text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-          로그인한 사용자만 볼 수 있는 페이지입니다.
+          Only signed-in users can see this page.
         </p>
         <dl className="space-y-3 text-zinc-600 dark:text-zinc-400">
           <div>

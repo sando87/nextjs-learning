@@ -4,7 +4,7 @@ import { fetchPosts } from "@/lib/posts-api";
 
 export const metadata: Metadata = {
   title: "Blog | nextjs-learning",
-  description: "동적 라우팅 연습용 블로그 목록",
+  description: "Blog list for practicing dynamic routes",
 };
 
 export default async function BlogPage() {
@@ -18,11 +18,11 @@ export default async function BlogPage() {
             Blog
           </h1>
           <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-            Server Component에서{" "}
+            This Server Component loads the post list with{" "}
             <code className="rounded bg-zinc-200 px-1.5 py-0.5 text-sm dark:bg-zinc-800">
               fetch(&apos;/api/posts&apos;)
             </code>
-            로 글 목록을 가져옵니다.
+            .
           </p>
         </div>
         <ul className="flex flex-col gap-4">

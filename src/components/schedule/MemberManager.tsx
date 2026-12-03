@@ -28,7 +28,7 @@ export default function MemberManager({
   return (
     <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
       <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-        멤버
+        Members
       </h2>
 
       <ul className="mt-3 flex flex-col gap-2">
@@ -51,7 +51,7 @@ export default function MemberManager({
                 <input type="hidden" name="projectId" value={projectId} />
                 <input type="hidden" name="memberId" value={member.id} />
                 <button type="submit" className="text-red-600 hover:underline">
-                  제거
+                  Remove
                 </button>
               </form>
             ) : null}
@@ -67,7 +67,7 @@ export default function MemberManager({
               name="email"
               type="email"
               required
-              placeholder="이메일로 멤버 추가"
+              placeholder="Add a member by email"
               className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
             />
             <button
@@ -75,7 +75,7 @@ export default function MemberManager({
               disabled={isPending}
               className="rounded-full bg-zinc-950 px-4 py-2 text-sm text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950"
             >
-              {isPending ? "추가 중..." : "추가"}
+              {isPending ? "Adding..." : "Add"}
             </button>
           </div>
           {state.error ? (

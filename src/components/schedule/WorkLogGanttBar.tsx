@@ -127,7 +127,7 @@ export default function WorkLogGanttBar({
           onChange={(e) => setDraft(e.target.value.replace(/\n/g, ""))}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          placeholder="메모"
+          placeholder="Note"
           className="absolute inset-x-0.5 inset-y-0 z-10 bg-transparent text-[10px] font-medium leading-none text-zinc-950 outline-none dark:text-white"
           onKeyDown={(e) => {
             if (e.key === "Enter") {

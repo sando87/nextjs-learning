@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "About | nextjs-learning",
-  description: "Next.js 학습 프로젝트 소개 페이지",
+  description: "About this Next.js learning project",
 };
 
 export default function AboutPage() {
@@ -13,19 +13,19 @@ export default function AboutPage() {
           About
         </h1>
         <p className="text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-          이 프로젝트는 Next.js App Router, TypeScript, Tailwind CSS를
-          학습하기 위한 연습용 웹앱입니다.
+          This project is a practice app for learning the Next.js App Router,
+          TypeScript, and Tailwind CSS.
         </p>
         <p className="leading-7 text-zinc-600 dark:text-zinc-400">
-          폴더 하나가 URL 경로 하나에 대응합니다. 이 파일은{" "}
+          Each folder maps to one URL path. This file is{" "}
           <code className="rounded bg-zinc-200 px-1.5 py-0.5 text-sm dark:bg-zinc-800">
             src/app/about/page.tsx
           </code>
-          이므로{" "}
+          , so it is available at{" "}
           <code className="rounded bg-zinc-200 px-1.5 py-0.5 text-sm dark:bg-zinc-800">
             /about
-          </code>{" "}
-          경로로 접근할 수 있습니다.
+          </code>
+          .
         </p>
       </main>
     </div>

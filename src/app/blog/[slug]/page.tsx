@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = await fetchPostBySlug(slug);
 
   if (!post) {
-    return { title: "글을 찾을 수 없음" };
+    return { title: "Post not found" };
   }
 
   return {
@@ -51,7 +51,7 @@ export default async function BlogPostPage({ params }: Props) {
           href="/blog"
           className="text-sm font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
         >
-          ← Blog 목록
+          ← Blog list
         </Link>
         <article>
           <p className="text-sm text-zinc-500">{post.date}</p>
@@ -64,26 +64,25 @@ export default async function BlogPostPage({ params }: Props) {
         </article>
         <section className="flex flex-col gap-4 border-t border-zinc-200 pt-8 dark:border-zinc-800">
           <h2 className="text-lg font-semibold text-zinc-950 dark:text-zinc-50">
-            댓글 {comments.length}개
+            Comments ({comments.length})
           </h2>
           <CommentList comments={comments} />
           {user ? (
             <CommentForm slug={slug} />
           ) : (
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              댓글을 남기려면{" "}
               <Link
                 href="/login"
                 className="font-medium text-zinc-950 underline dark:text-zinc-50"
               >
-                로그인
-              </Link>
-              이 필요합니다.
+                Log in
+              </Link>{" "}
+              to leave a comment.
             </p>
           )}
         </section>
         <p className="rounded-lg bg-zinc-200 px-4 py-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-          현재 URL slug:{" "}
+          Current URL slug:{" "}
           <code className="font-mono font-semibold">{slug}</code>
         </p>
       </main>

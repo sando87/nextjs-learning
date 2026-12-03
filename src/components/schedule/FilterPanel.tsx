@@ -30,10 +30,10 @@ export default function FilterPanel({
   return (
     <details className="relative">
       <summary className="cursor-pointer list-none rounded border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700">
-        필터
+        Filter
       </summary>
       <div className="absolute left-0 z-20 mt-1 w-64 rounded border border-zinc-200 bg-white p-3 shadow dark:border-zinc-700 dark:bg-zinc-950">
-        <p className="mb-1 text-xs font-semibold">담당자</p>
+        <p className="mb-1 text-xs font-semibold">Assignee</p>
         <div className="mb-2 flex flex-wrap gap-2">
           {members.map((m) => (
             <label key={m.userId} className="flex items-center gap-1 text-xs">
@@ -52,7 +52,7 @@ export default function FilterPanel({
           ))}
         </div>
 
-        <p className="mb-1 text-xs font-semibold">상태</p>
+        <p className="mb-1 text-xs font-semibold">Status</p>
         <div className="mb-2 flex flex-wrap gap-2">
           {TASK_STATUSES.map((s) => (
             <label key={s} className="flex items-center gap-1 text-xs">
@@ -71,7 +71,7 @@ export default function FilterPanel({
           ))}
         </div>
 
-        <p className="mb-1 text-xs font-semibold">태그</p>
+        <p className="mb-1 text-xs font-semibold">Tags</p>
         <div className="flex flex-wrap gap-2">
           {tags.map((tag) => (
             <label key={tag.id} className="flex items-center gap-1 text-xs">
@@ -101,7 +101,7 @@ export default function FilterPanel({
           }
           className="mt-3 text-xs text-zinc-500 hover:underline"
         >
-          필터 초기화
+          Clear filters
         </button>
       </div>
     </details>

@@ -76,7 +76,7 @@ export async function deleteProjectAction(formData: FormData) {
   if (typeof projectId !== "string") return;
 
   const isOwner = await requireProjectOwner(projectId, user.id);
-  if (!isOwner) throw new Error("프로젝트 소유자만 삭제할 수 있습니다");
+  if (!isOwner) throw new Error("Only the project owner can delete this project");
 
   await deleteProject(projectId);
   revalidateSchedule();
@@ -96,7 +96,7 @@ export async function updateProjectAction(formData: FormData) {
   if (typeof projectId !== "string") return;
 
   const isOwner = await requireProjectOwner(projectId, user.id);
-  if (!isOwner) throw new Error("프로젝트 소유자만 수정할 수 있습니다");
+  if (!isOwner) throw new Error("Only the project owner can edit this project");
 
   const workdayStartHour =
     typeof workdayStartHourRaw === "string" && workdayStartHourRaw !== ""
@@ -136,19 +136,19 @@ export async function addMemberAction(
   const email = formData.get("email");
 
   if (typeof projectId !== "string" || typeof email !== "string") {
-    return { error: "입력값이 올바르지 않습니다." };
+    return { error: "The input is not valid." };
   }
 
   const isOwner = await requireProjectOwner(projectId, user.id);
   if (!isOwner) {
-    return { error: "프로젝트 소유자만 멤버를 추가할 수 있습니다." };
+    return { error: "Only the project owner can add members." };
   }
 
   const profile = await findProfileByEmail(email);
   if (!profile) {
     return {
       error:
-        "등록된 사용자만 추가할 수 있습니다. 상대방이 먼저 회원가입해야 합니다.",
+        "Only registered users can be added. They need to sign up first.",
     };
   }
 
@@ -157,7 +157,7 @@ export async function addMemberAction(
   } catch (error) {
     return {
       error:
-        error instanceof Error ? error.message : "멤버 추가에 실패했습니다.",
+        error instanceof Error ? error.message : "Could not add the member.",
     };
   }
 
@@ -175,7 +175,7 @@ export async function removeMemberAction(formData: FormData) {
   if (typeof projectId !== "string" || typeof memberId !== "string") return;
 
   const isOwner = await requireProjectOwner(projectId, user.id);
-  if (!isOwner) throw new Error("프로젝트 소유자만 멤버를 삭제할 수 있습니다");
+  if (!isOwner) throw new Error("Only the project owner can remove members");
 
   await removeProjectMember(memberId);
   revalidateSchedule(projectId);
@@ -191,7 +191,7 @@ export async function createTaskAction(formData: FormData) {
   if (typeof projectId !== "string" || typeof title !== "string") return;
 
   const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("프로젝트 멤버만 업무를 추가할 수 있습니다");
+  if (!isMember) throw new Error("Only project members can add tasks");
 
   const assigneeId = formData.get("assigneeId");
   const status = formData.get("status");
@@ -236,13 +236,13 @@ export async function quickCreateTaskAction(
 
   const isMember = await requireProjectMember(projectId, user.id);
   if (!isMember) {
-    return { ok: false, error: "프로젝트 멤버만 업무를 추가할 수 있습니다" };
+    return { ok: false, error: "Only project members can add tasks" };
   }
 
   try {
     const task = await createTask({
       projectId,
-      title: "새 업무",
+      title: "New task",
       assigneeId: user.id,
       status: "planned",
       startDate: null,
@@ -254,7 +254,7 @@ export async function quickCreateTaskAction(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : "업무 추가에 실패했습니다",
+      error: e instanceof Error ? e.message : "Could not add the task",
     };
   }
 }
@@ -269,7 +269,7 @@ export async function updateTaskAction(formData: FormData) {
   if (typeof projectId !== "string" || typeof taskId !== "string") return;
 
   const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("프로젝트 멤버만 업무를 수정할 수 있습니다");
+  if (!isMember) throw new Error("Only project members can edit tasks");
 
   const title = formData.get("title");
   const assigneeId = formData.get("assigneeId");
@@ -324,7 +324,7 @@ export async function updateTaskDatesAction(formData: FormData) {
   if (typeof startDate !== "string" || typeof endDate !== "string") return;
 
   const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("프로젝트 멤버만 업무를 수정할 수 있습니다");
+  if (!isMember) throw new Error("Only project members can edit tasks");
 
   // 드래그로 길이를 없애면 계획 일정 클리어
   if (!startDate && !endDate) {
@@ -335,7 +335,7 @@ export async function updateTaskDatesAction(formData: FormData) {
 
   if (!startDate || !endDate) return;
   if (endDate < startDate) {
-    throw new Error("종료일은 시작일 이후여야 합니다");
+    throw new Error("End date must be after the start date");
   }
 
   await updateTask(taskId, { startDate, endDate });
@@ -352,7 +352,7 @@ export async function deleteTaskAction(formData: FormData) {
   if (typeof projectId !== "string" || typeof taskId !== "string") return;
 
   const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("프로젝트 멤버만 업무를 삭제할 수 있습니다");
+  if (!isMember) throw new Error("Only project members can delete tasks");
 
   await deleteTask(taskId);
   revalidateSchedule(projectId);
@@ -370,7 +370,7 @@ export async function reorderTaskAction(input: {
   const { projectId, taskId, beforeId, afterId } = input;
 
   const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("프로젝트 멤버만 업무 순서를 변경할 수 있습니다");
+  if (!isMember) throw new Error("Only project members can reorder tasks");
 
   await reorderTask(projectId, taskId, beforeId, afterId);
   revalidateSchedule(projectId);
@@ -389,7 +389,7 @@ export async function setTaskParentAction(input: {
 
   const isMember = await requireProjectMember(projectId, user.id);
   if (!isMember) {
-    throw new Error("프로젝트 멤버만 업무 상위 관계를 변경할 수 있습니다");
+    throw new Error("Only project members can change a task's parent");
   }
 
   await setTaskParent(projectId, taskId, parentId);
@@ -407,7 +407,7 @@ export async function createTagAction(formData: FormData) {
   if (typeof projectId !== "string" || typeof name !== "string") return;
 
   const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("프로젝트 멤버만 태그를 추가할 수 있습니다");
+  if (!isMember) throw new Error("Only project members can add tags");
 
   await createTag(
     projectId,
@@ -427,7 +427,7 @@ export async function deleteTagAction(formData: FormData) {
   if (typeof projectId !== "string" || typeof tagId !== "string") return;
 
   const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("프로젝트 멤버만 태그를 삭제할 수 있습니다");
+  if (!isMember) throw new Error("Only project members can delete tags");
 
   await deleteTag(tagId);
   revalidateSchedule(projectId);
@@ -444,7 +444,7 @@ export async function setTaskTagsAction(formData: FormData) {
   if (typeof projectId !== "string" || typeof taskId !== "string") return;
 
   const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("프로젝트 멤버만 태그를 설정할 수 있습니다");
+  if (!isMember) throw new Error("Only project members can set tags");
 
   await setTaskTags(
     taskId,
@@ -471,7 +471,7 @@ export async function quickUpdateTaskAction(formData: FormData) {
   }
 
   const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("프로젝트 멤버만 업무를 수정할 수 있습니다");
+  if (!isMember) throw new Error("Only project members can edit tasks");
 
   const updates: Parameters<typeof updateTask>[1] = {};
 
@@ -523,12 +523,12 @@ export async function createWorkLogAction(
     startHour === null ||
     endHour === null
   ) {
-    return { ok: false, error: "작업시간 입력값이 올바르지 않습니다" };
+    return { ok: false, error: "The work time input is not valid" };
   }
 
   const isMember = await requireProjectMember(projectId, user.id);
   if (!isMember) {
-    return { ok: false, error: "프로젝트 멤버만 작업시간을 기록할 수 있습니다" };
+    return { ok: false, error: "Only project members can record work time" };
   }
 
   try {
@@ -544,7 +544,7 @@ export async function createWorkLogAction(
     return {
       ok: false,
       error:
-        error instanceof Error ? error.message : "작업시간 추가에 실패했습니다",
+        error instanceof Error ? error.message : "Could not add work time",
     };
   }
 }
@@ -571,12 +571,12 @@ export async function updateWorkLogAction(
     startHour === null ||
     endHour === null
   ) {
-    return { ok: false, error: "작업시간 입력값이 올바르지 않습니다" };
+    return { ok: false, error: "The work time input is not valid" };
   }
 
   const isMember = await requireProjectMember(projectId, user.id);
   if (!isMember) {
-    return { ok: false, error: "프로젝트 멤버만 작업시간을 수정할 수 있습니다" };
+    return { ok: false, error: "Only project members can edit work time" };
   }
 
   try {
@@ -591,7 +591,7 @@ export async function updateWorkLogAction(
     return {
       ok: false,
       error:
-        error instanceof Error ? error.message : "작업시간 수정에 실패했습니다",
+        error instanceof Error ? error.message : "Could not update work time",
     };
   }
 }
@@ -606,12 +606,12 @@ export async function deleteWorkLogAction(
   const workLogId = formData.get("workLogId");
 
   if (typeof projectId !== "string" || typeof workLogId !== "string") {
-    return { ok: false, error: "작업시간 입력값이 올바르지 않습니다" };
+    return { ok: false, error: "The work time input is not valid" };
   }
 
   const isMember = await requireProjectMember(projectId, user.id);
   if (!isMember) {
-    return { ok: false, error: "프로젝트 멤버만 작업시간을 삭제할 수 있습니다" };
+    return { ok: false, error: "Only project members can delete work time" };
   }
 
   try {
@@ -622,7 +622,7 @@ export async function deleteWorkLogAction(
     return {
       ok: false,
       error:
-        error instanceof Error ? error.message : "작업시간 삭제에 실패했습니다",
+        error instanceof Error ? error.message : "Could not delete work time",
     };
   }
 }
@@ -637,7 +637,7 @@ export async function applyScheduleDraftAction(
 
   const isMember = await requireProjectMember(projectId, user.id);
   if (!isMember) {
-    return { ok: false, error: "프로젝트 멤버만 일정을 저장할 수 있습니다" };
+    return { ok: false, error: "Only project members can save the schedule" };
   }
 
   try {
@@ -715,7 +715,7 @@ export async function applyScheduleDraftAction(
       if (!realId || create.parentId === null) continue;
       const parentId = resolveId(create.parentId);
       if (parentId && isTempId(parentId)) {
-        throw new Error("상위 업무 생성에 실패했습니다");
+        throw new Error("Could not create the parent task");
       }
       await setTaskParent(projectId, realId, parentId);
     }
@@ -723,7 +723,7 @@ export async function applyScheduleDraftAction(
       if (patch.parentId === undefined) continue;
       const parentId = resolveId(patch.parentId);
       if (parentId && isTempId(parentId)) {
-        throw new Error("상위 업무를 찾을 수 없습니다");
+        throw new Error("Could not find the parent task");
       }
       await setTaskParent(projectId, patch.id, parentId);
     }
@@ -739,7 +739,7 @@ export async function applyScheduleDraftAction(
     for (const log of diff.createWorkLogs) {
       const taskId = resolveId(log.taskId);
       if (!taskId || isTempId(taskId)) {
-        throw new Error("작업시간 연결 업무를 찾을 수 없습니다");
+        throw new Error("Could not find the task for this work time");
       }
       await createWorkLog({
         taskId,
@@ -757,7 +757,7 @@ export async function applyScheduleDraftAction(
       error:
         error instanceof Error
           ? error.message
-          : "일정 저장에 실패했습니다",
+          : "Could not save the schedule",
     };
   }
 }
@@ -772,7 +772,7 @@ export async function getScheduleChangeEventsAction(
 
   const isMember = await requireProjectMember(projectId, user.id);
   if (!isMember) {
-    return { ok: false, error: "프로젝트 멤버만 변경 이력을 볼 수 있습니다" };
+    return { ok: false, error: "Only project members can view the change history" };
   }
 
   try {
@@ -784,7 +784,7 @@ export async function getScheduleChangeEventsAction(
       error:
         error instanceof Error
           ? error.message
-          : "변경 이력을 불러오지 못했습니다",
+          : "Could not load the change history",
     };
   }
 }

@@ -10,7 +10,7 @@ export default function TagManager({ projectId, tags }: TagManagerProps) {
   return (
     <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
       <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-        태그
+        Tags
       </h2>
 
       <ul className="mt-3 flex flex-wrap gap-2">
@@ -40,7 +40,7 @@ export default function TagManager({ projectId, tags }: TagManagerProps) {
         <input
           name="name"
           required
-          placeholder="태그 이름"
+          placeholder="Tag name"
           className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
         />
         <input
@@ -53,7 +53,7 @@ export default function TagManager({ projectId, tags }: TagManagerProps) {
           type="submit"
           className="rounded-full bg-zinc-950 px-4 py-2 text-sm text-white dark:bg-zinc-50 dark:text-zinc-950"
         >
-          추가
+          Add
         </button>
       </form>
     </section>

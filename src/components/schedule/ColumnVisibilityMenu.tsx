@@ -15,7 +15,7 @@ export default function ColumnVisibilityMenu({
   return (
     <details className="relative">
       <summary className="cursor-pointer list-none rounded border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700">
-        열 표시
+        Columns
       </summary>
       <div className="absolute left-0 z-20 mt-1 min-w-[160px] rounded border border-zinc-200 bg-white p-2 shadow dark:border-zinc-700 dark:bg-zinc-950">
         {(Object.keys(COLUMN_LABELS) as ColumnKey[]).map((key) => (

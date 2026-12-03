@@ -15,7 +15,7 @@ export async function login(
   const password = formData.get("password");
 
   if (typeof email !== "string" || typeof password !== "string") {
-    return { error: "이메일과 비밀번호를 입력해 주세요." };
+    return { error: "Enter an email and password." };
   }
 
   const supabase = await createClient();
@@ -36,7 +36,7 @@ export async function signup(
   const password = formData.get("password");
 
   if (typeof email !== "string" || typeof password !== "string") {
-    return { error: "이메일과 비밀번호를 입력해 주세요." };
+    return { error: "Enter an email and password." };
   }
 
   const supabase = await createClient();

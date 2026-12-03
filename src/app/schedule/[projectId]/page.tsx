@@ -1,4 +1,8 @@
 import ScheduleBoard from "@/components/schedule/ScheduleBoard";
+import {
+  ChartControlsToggle,
+  ScheduleControlsVisibilityProvider,
+} from "@/components/schedule/chart-controls-visibility";
 import { getProjectMembers } from "@/lib/schedule/members-store";
 import { getProjectRole, requireUser } from "@/lib/schedule/permissions";
 import { getProjectById } from "@/lib/schedule/projects-store";
@@ -29,35 +33,39 @@ export default async function ProjectSchedulePage({ params }: ProjectPageProps) 
   ]);
 
   return (
-    <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <Link
-            href="/schedule"
-            className="text-sm text-zinc-500 hover:underline"
-          >
-            ← 프로젝트 목록
-          </Link>
-          <h1 className="mt-1 text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
-            {project.name}
-          </h1>
-          <p className="text-sm text-zinc-500">시작일: {project.startDate}</p>
+    <ScheduleControlsVisibilityProvider>
+      <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col gap-6 px-4 py-8 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <Link
+              href="/schedule"
+              className="text-sm text-zinc-500 hover:underline"
+            >
+              ← Projects
+            </Link>
+            <h1 className="mt-1 text-2xl font-semibold text-zinc-950 dark:text-zinc-50">
+              {project.name}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <ChartControlsToggle />
+            <Link
+              href={`/schedule/${projectId}/settings`}
+              className="rounded-full border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-700"
+            >
+              Settings
+            </Link>
+          </div>
         </div>
-        <Link
-          href={`/schedule/${projectId}/settings`}
-          className="rounded-full border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-700"
-        >
-          설정
-        </Link>
-      </div>
 
-      <ScheduleBoard
-        project={project}
-        tasks={tasks}
-        members={members}
-        tags={tags}
-        currentUserId={user.id}
-      />
-    </main>
+        <ScheduleBoard
+          project={project}
+          tasks={tasks}
+          members={members}
+          tags={tags}
+          currentUserId={user.id}
+        />
+      </main>
+    </ScheduleControlsVisibilityProvider>
   );
 }

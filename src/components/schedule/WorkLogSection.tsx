@@ -69,7 +69,7 @@ export default function WorkLogSection({
       const startedAt = toHourTimestamp(startDate, startHour);
       const endedAt = toHourTimestamp(endDate, endHour);
       if (endedAt <= startedAt) {
-        setError("종료 시각은 시작 이후여야 합니다");
+        setError("End must be after start");
         return;
       }
       onChange([
@@ -83,7 +83,7 @@ export default function WorkLogSection({
         },
       ]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "추가에 실패했습니다");
+      setError(err instanceof Error ? err.message : "Could not add the entry");
     }
   }
 
@@ -96,13 +96,13 @@ export default function WorkLogSection({
   return (
     <section className="rounded border border-zinc-200 p-3 text-sm dark:border-zinc-800">
       <div className="mb-2 flex items-baseline justify-between">
-        <h3 className="font-medium">실제 작업시간</h3>
-        <span className="text-xs text-zinc-500">합계 {total}h</span>
+        <h3 className="font-medium">Actual work time</h3>
+        <span className="text-xs text-zinc-500">Total {total}h</span>
       </div>
 
       {!editable ? (
         <p className="mb-3 text-xs text-zinc-500">
-          작업시간은 진행중·완료 상태에서만 추가·변경할 수 있습니다.
+          Work time can be added or changed only while the status is In progress or Done.
         </p>
       ) : null}
 
@@ -120,33 +120,33 @@ export default function WorkLogSection({
                   onClick={() => handleDelete(log.id)}
                   className="text-red-600 hover:underline"
                 >
-                  삭제
+                  Delete
                 </button>
               ) : null}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mb-3 text-xs text-zinc-500">기록이 없습니다.</p>
+        <p className="mb-3 text-xs text-zinc-500">No entries.</p>
       )}
 
       {editable ? (
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1 text-xs">
-            <span>시작일</span>
+            <span>Start date</span>
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
+              className="rounded border border-zinc-300 bg-white px-2 py-1.5 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
-            <span>시작 시</span>
+            <span>Start hour</span>
             <select
               value={startHour}
               onChange={(e) => setStartHour(Number(e.target.value))}
-              className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
+              className="rounded border border-zinc-300 bg-white px-2 py-1.5 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
             >
               {HOURS.map((h) => (
                 <option key={h} value={h}>
@@ -156,20 +156,20 @@ export default function WorkLogSection({
             </select>
           </label>
           <label className="flex flex-col gap-1 text-xs">
-            <span>종료일</span>
+            <span>End date</span>
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
+              className="rounded border border-zinc-300 bg-white px-2 py-1.5 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
-            <span>종료 시</span>
+            <span>End hour</span>
             <select
               value={endHour}
               onChange={(e) => setEndHour(Number(e.target.value))}
-              className="rounded border border-zinc-300 px-2 py-1.5 dark:border-zinc-700 dark:bg-black"
+              className="rounded border border-zinc-300 bg-white px-2 py-1.5 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
             >
               {HOURS.map((h) => (
                 <option key={h} value={h}>
@@ -183,7 +183,7 @@ export default function WorkLogSection({
             onClick={handleAdd}
             className="col-span-2 rounded-full border border-zinc-300 px-3 py-1.5 text-xs dark:border-zinc-700"
           >
-            작업시간 추가
+            Add work time
           </button>
         </div>
       ) : null}

@@ -43,7 +43,7 @@ export async function getProjectMembers(
   return rows.map((row) => {
     const profile = profileMap.get(row.user_id);
     if (!profile) {
-      throw new Error("멤버 프로필을 찾을 수 없습니다");
+      throw new Error("Could not find the member profile");
     }
     return toMember(row, profile);
   });
@@ -67,7 +67,7 @@ export async function addProjectMember(
 
   if (error) {
     if (error.code === "23505") {
-      throw new Error("이미 프로젝트 멤버입니다");
+      throw new Error("That person is already a project member");
     }
     throw new Error(error.message);
   }

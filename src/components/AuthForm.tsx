@@ -31,7 +31,7 @@ export default function AuthForm({
           htmlFor="email"
           className="text-sm font-medium text-zinc-950 dark:text-zinc-50"
         >
-          이메일
+          Email
         </label>
         <input
           id="email"
@@ -48,7 +48,7 @@ export default function AuthForm({
           htmlFor="password"
           className="text-sm font-medium text-zinc-950 dark:text-zinc-50"
         >
-          비밀번호
+          Password
         </label>
         <input
           id="password"
@@ -70,7 +70,7 @@ export default function AuthForm({
         disabled={isPending}
         className="w-fit rounded-full bg-zinc-950 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-300"
       >
-        {isPending ? "처리 중..." : submitLabel}
+        {isPending ? "Working..." : submitLabel}
       </button>
 
       <p className="text-sm text-zinc-600 dark:text-zinc-400">

@@ -460,7 +460,7 @@ export default function ScheduleBoard({
       {
         id,
         projectId: project.id,
-        title: "새 업무",
+        title: "New task",
         assigneeId: currentUserId,
         assignee,
         status: "planned",
@@ -556,7 +556,7 @@ export default function ScheduleBoard({
       router.refresh();
     } catch (err) {
       window.alert(
-        err instanceof Error ? err.message : "일정 저장에 실패했습니다",
+        err instanceof Error ? err.message : "Could not save the schedule",
       );
       setIsApplying(false);
     }
@@ -812,7 +812,7 @@ export default function ScheduleBoard({
           >
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-zinc-400 border-t-zinc-800 dark:border-zinc-600 dark:border-t-zinc-200" />
             <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
-              변경사항 적용 중…
+              Applying changes…
             </p>
           </div>
         ) : null}
@@ -894,7 +894,7 @@ export default function ScheduleBoard({
               onStepUnitChange={replay.setStepUnit}
             />
             {replay.loading ? (
-              <p className="text-xs text-zinc-500">변경 이력 불러오는 중…</p>
+              <p className="text-xs text-zinc-500">Loading change history…</p>
             ) : null}
           </>
         ) : null}
@@ -964,8 +964,8 @@ export default function ScheduleBoard({
                     className="border border-zinc-300 px-4 py-8 text-center text-sm text-zinc-500 dark:border-zinc-700"
                   >
                     {draftTasks.length === 0
-                      ? "업무가 없습니다."
-                      : "필터 조건에 맞는 업무가 없습니다."}
+                      ? "No tasks."
+                      : "No tasks match the filters."}
                   </td>
                 </tr>
               ) : (
@@ -1054,8 +1054,8 @@ export default function ScheduleBoard({
                         }
                         dragTitle={
                           isHierarchy
-                            ? "제목을 드래그하여 상위 업무에 할당"
-                            : "드래그하여 순서 변경"
+                            ? "Drag the title onto a parent task"
+                            : "Drag to reorder"
                         }
                         depth={isHierarchy ? depth : 0}
                         hasChildren={isHierarchy ? hasChildren : false}
@@ -1146,7 +1146,7 @@ export default function ScheduleBoard({
                       {isTitle ? (
                         isReplayMode ? (
                           <span className="text-zinc-400">
-                            Replay 모드에서는 추가 불가
+                            Cannot add tasks while replaying
                           </span>
                         ) : (
                           <button

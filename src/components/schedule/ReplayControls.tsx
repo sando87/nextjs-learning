@@ -13,9 +13,9 @@ type ReplayControlsProps = {
 };
 
 const STEP_OPTIONS: { value: ReplayStepUnit; label: string }[] = [
-  { value: "hour", label: "1시간" },
-  { value: "day", label: "1일" },
-  { value: "week", label: "1주" },
+  { value: "hour", label: "1 hour" },
+  { value: "day", label: "1 day" },
+  { value: "week", label: "1 week" },
 ];
 
 export default function ReplayControls({
@@ -34,7 +34,7 @@ export default function ReplayControls({
         onClick={onTogglePlay}
         className="rounded bg-zinc-950 px-3 py-1.5 text-white dark:bg-zinc-50 dark:text-zinc-950"
       >
-        {playing ? "일시정지" : "재생"}
+        {playing ? "Pause" : "Play"}
       </button>
 
       <div className="flex items-center gap-1">
@@ -42,7 +42,7 @@ export default function ReplayControls({
           type="button"
           onClick={onStepBack}
           className="rounded border border-zinc-300 px-2.5 py-1.5 dark:border-zinc-600"
-          title="이전 스텝"
+          title="Previous step"
         >
           ‹
         </button>
@@ -50,7 +50,7 @@ export default function ReplayControls({
           type="button"
           onClick={onStepForward}
           className="rounded border border-zinc-300 px-2.5 py-1.5 dark:border-zinc-600"
-          title="다음 스텝"
+          title="Next step"
         >
           ›
         </button>
@@ -74,7 +74,7 @@ export default function ReplayControls({
       </div>
 
       <span className="text-xs text-zinc-500">
-        재생: 초당 {STEP_OPTIONS.find((o) => o.value === stepUnit)?.label}
+        Playback: one step per second ({STEP_OPTIONS.find((o) => o.value === stepUnit)?.label})
       </span>
 
       <span className="tabular-nums text-zinc-600 dark:text-zinc-400">

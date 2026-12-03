@@ -102,7 +102,7 @@ export async function createProject(
 ): Promise<Project> {
   const trimmed = name.trim();
   if (!trimmed) {
-    throw new Error("프로젝트 이름을 입력하세요");
+    throw new Error("Enter a project name");
   }
 
   const supabase = await createClient();
@@ -141,7 +141,7 @@ export async function updateProject(
   if (updates.name !== undefined) {
     const trimmed = updates.name.trim();
     if (!trimmed) {
-      throw new Error("프로젝트 이름을 입력하세요");
+      throw new Error("Enter a project name");
     }
     payload.name = trimmed;
   }
@@ -155,7 +155,7 @@ export async function updateProject(
     updates.workdayEndHour !== undefined
   ) {
     const current = await getProjectById(projectId);
-    if (!current) throw new Error("프로젝트를 찾을 수 없습니다");
+    if (!current) throw new Error("Could not find the project");
     const { start, end } = clampWorkdayHours(
       updates.workdayStartHour ?? current.workdayStartHour,
       updates.workdayEndHour ?? current.workdayEndHour,

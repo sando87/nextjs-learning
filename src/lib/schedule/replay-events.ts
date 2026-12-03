@@ -337,16 +337,16 @@ export function tasksWithReplayedWorkLogs(
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  title: "이름",
-  status: "상태",
-  assignee_id: "담당자",
-  start_date: "시작일",
-  end_date: "종료일",
-  priority: "우선순위",
-  parent_id: "상위 업무",
-  started_at: "시작",
-  ended_at: "종료",
-  note: "노트",
+  title: "Name",
+  status: "Status",
+  assignee_id: "Assignee",
+  start_date: "Start date",
+  end_date: "End date",
+  priority: "Priority",
+  parent_id: "Parent task",
+  started_at: "Start",
+  ended_at: "End",
+  note: "Note",
 };
 
 export function formatReplayEventSummary(
@@ -358,23 +358,23 @@ export function formatReplayEventSummary(
     (event.entityType === "task"
       ? taskTitleById.get(event.entityId)
       : null) ||
-    "업무";
+    "Task";
 
   if (event.eventType === "created") {
     if (event.entityType === "work_log") {
       const field = event.field ? FIELD_LABELS[event.field] ?? event.field : "";
-      return `${taskLabel}: 작업시간 추가${field && event.newValue ? ` (${field} ${event.newValue})` : ""}`;
+      return `${taskLabel}: work time added${field && event.newValue ? ` (${field} ${event.newValue})` : ""}`;
     }
-    return `${taskLabel}: 업무 생성${event.field === "title" && event.newValue ? ` — ${event.newValue}` : ""}`;
+    return `${taskLabel}: task created${event.field === "title" && event.newValue ? ` — ${event.newValue}` : ""}`;
   }
 
   if (event.eventType === "deleted") {
     return event.entityType === "work_log"
-      ? `${taskLabel}: 작업시간 삭제`
-      : `${taskLabel}: 업무 삭제`;
+      ? `${taskLabel}: work time deleted`
+      : `${taskLabel}: task deleted`;
   }
 
-  const field = event.field ? FIELD_LABELS[event.field] ?? event.field : "필드";
+  const field = event.field ? FIELD_LABELS[event.field] ?? event.field : "Field";
   const from = event.oldValue ?? "—";
   const to = event.newValue ?? "—";
   return `${taskLabel}: ${field} ${from} → ${to}`;

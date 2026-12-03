@@ -34,7 +34,7 @@ async function projectIdForTask(taskId: string): Promise<string> {
     .single();
 
   if (error || !data) {
-    throw new Error(error?.message ?? "업무를 찾을 수 없습니다");
+    throw new Error(error?.message ?? "Could not find the task");
   }
 
   return data.project_id as string;
@@ -161,7 +161,7 @@ export async function updateWorkLog(
     .single();
 
   if (fetchError || !existing) {
-    throw new Error(fetchError?.message ?? "작업시간 기록을 찾을 수 없습니다");
+    throw new Error(fetchError?.message ?? "Could not find the work time entry");
   }
 
   const before = existing as WorkLogRow;

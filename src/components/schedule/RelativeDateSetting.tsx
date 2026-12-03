@@ -35,7 +35,7 @@ export default function RelativeDateSetting({
 
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <h2 className="text-sm font-semibold">타임라인 표시</h2>
+      <h2 className="text-sm font-semibold">Timeline display</h2>
       <label className="flex cursor-pointer items-start gap-3 text-sm">
         <input
           type="checkbox"
@@ -45,10 +45,10 @@ export default function RelativeDateSetting({
           onChange={(e) => handleChange(e.target.checked)}
         />
         <span>
-          <span className="font-medium">상대날짜 표기</span>
+          <span className="font-medium">Relative dates</span>
           <span className="mt-0.5 block text-xs text-zinc-500">
-            헤더를 프로젝트 시작일({projectStartDate}) 기준으로 표시합니다.
-            예: 0Day, 1Week, -1Month. 끄면 절대날짜(7/24, 2026-07)입니다.
+            Header dates are offset from the project start date ({projectStartDate}).
+            Examples: 0Day, 1Week, -1Month. Off shows absolute dates (7/24, 2026-07).
           </span>
         </span>
       </label>

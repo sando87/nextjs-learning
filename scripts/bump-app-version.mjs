@@ -65,7 +65,7 @@ function parseVersionFile(content) {
   const releasedAt =
     content.match(/releasedAt:\s*"([^"]+)"/)?.[1] ??
     new Date().toISOString().slice(0, 10);
-  const notes = content.match(/notes:\s*"([^"]*)"/)?.[1] ?? "자동 버전업";
+  const notes = content.match(/notes:\s*"([^"]*)"/)?.[1] ?? "Automatic version bump";
   const sourceHash = content.match(/sourceHash:\s*"([^"]*)"/)?.[1] ?? "";
 
   return { version, releasedAt, notes, sourceHash };
@@ -87,7 +87,7 @@ function summarizeChangedFiles(files) {
     .filter((file) => file.startsWith("src/") && !EXCLUDED.has(file));
 
   if (relevant.length === 0) {
-    return "자동 버전업";
+    return "Automatic version bump";
   }
 
   const labels = relevant.map((file) =>
@@ -102,7 +102,7 @@ function summarizeChangedFiles(files) {
     return `${labels[0]}, ${labels[1]}`;
   }
 
-  return `${labels[0]}, ${labels[1]} 외 ${labels.length - 2}개`;
+  return `${labels[0]}, ${labels[1]} and ${labels.length - 2} more`;
 }
 
 function getChangedFiles() {
@@ -131,7 +131,7 @@ function buildNotes(changedFiles) {
 
   const fromArg = process.argv.find((arg) => arg.startsWith("--notes="));
   if (fromArg) {
-    return fromArg.slice("--notes=".length).trim() || "자동 버전업";
+    return fromArg.slice("--notes=".length).trim() || "Automatic version bump";
   }
 
   return summarizeChangedFiles(changedFiles);

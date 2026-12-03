@@ -23,7 +23,7 @@ export function computeSortOrderUpdates(
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const moved = byId.get(movedId);
   if (!moved) {
-    throw new Error("이동할 업무를 찾을 수 없습니다");
+    throw new Error("Could not find the task to move");
   }
 
   if (beforeId === movedId || afterId === movedId) {
@@ -34,10 +34,10 @@ export function computeSortOrderUpdates(
   const after = afterId ? byId.get(afterId) : null;
 
   if (beforeId && !before) {
-    throw new Error("앞 이웃 업무를 찾을 수 없습니다");
+    throw new Error("Could not find the task above");
   }
   if (afterId && !after) {
-    throw new Error("뒤 이웃 업무를 찾을 수 없습니다");
+    throw new Error("Could not find the task below");
   }
 
   // 끝으로 이동: before + GAP

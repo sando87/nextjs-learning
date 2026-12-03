@@ -4,7 +4,7 @@ export default function AppVersionBadge() {
   return (
     <aside
       className="mt-8 w-full rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-left dark:border-zinc-800 dark:bg-zinc-950"
-      aria-label="앱 버전 정보"
+      aria-label="App version"
     >
       <p className="font-mono text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
         Deployed version

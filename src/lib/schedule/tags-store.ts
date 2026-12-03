@@ -40,7 +40,7 @@ export async function createTag(
 ): Promise<Tag> {
   const trimmed = name.trim();
   if (!trimmed) {
-    throw new Error("태그 이름을 입력하세요");
+    throw new Error("Enter a tag name");
   }
 
   const supabase = await createClient();
@@ -53,7 +53,7 @@ export async function createTag(
 
   if (error) {
     if (error.code === "23505") {
-      throw new Error("이미 존재하는 태그입니다");
+      throw new Error("That tag already exists");
     }
     throw new Error(error.message);
   }

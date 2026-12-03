@@ -14,7 +14,7 @@ export default function ProjectList({
   if (projects.length === 0) {
     return (
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        아직 프로젝트가 없습니다. 새 프로젝트를 만들어 보세요.
+        No projects yet. Create a new one.
       </p>
     );
   }
@@ -34,8 +34,8 @@ export default function ProjectList({
               {project.name}
             </Link>
             <p className="text-xs text-zinc-500">
-              시작일: {project.startDate}
-              {project.ownerId === currentUserId ? " · 내 프로젝트" : ""}
+              Start: {project.startDate}
+              {project.ownerId === currentUserId ? " · My project" : ""}
             </p>
           </div>
           {project.ownerId === currentUserId ? (
@@ -45,7 +45,7 @@ export default function ProjectList({
                 type="submit"
                 className="text-sm text-red-600 hover:underline"
               >
-                삭제
+                Delete
               </button>
             </form>
           ) : null}

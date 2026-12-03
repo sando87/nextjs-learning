@@ -100,10 +100,10 @@ export type TimelineColumn = {
 };
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {
-  planned: "예정",
-  doing: "진행중",
-  done: "완료",
-  hold: "보류",
+  planned: "Planned",
+  doing: "In progress",
+  done: "Done",
+  hold: "On hold",
 };
 
 export const STATUS_COLORS: Record<TaskStatus, string> = {

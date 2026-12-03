@@ -166,7 +166,7 @@ export type CreateTaskInput = {
 export async function createTask(input: CreateTaskInput): Promise<Task> {
   const trimmed = input.title.trim();
   if (!trimmed) {
-    throw new Error("업무 이름을 입력하세요");
+    throw new Error("Enter a task name");
   }
 
   const supabase = await createClient();
@@ -260,7 +260,7 @@ export async function updateTask(
     .single();
 
   if (fetchError || !existing) {
-    throw new Error(fetchError?.message ?? "업무를 찾을 수 없습니다");
+    throw new Error(fetchError?.message ?? "Could not find the task");
   }
 
   const before = existing as TaskRow;
@@ -280,7 +280,7 @@ export async function updateTask(
   if (input.title !== undefined) {
     const trimmed = input.title.trim();
     if (!trimmed) {
-      throw new Error("업무 이름을 입력하세요");
+      throw new Error("Enter a task name");
     }
     payload.title = trimmed;
   }
@@ -452,7 +452,7 @@ export async function setTaskParent(
   parentId: string | null,
 ): Promise<void> {
   if (parentId === taskId) {
-    throw new Error("자기 자신을 상위 업무로 지정할 수 없습니다");
+    throw new Error("A task cannot be its own parent");
   }
 
   const supabase = await createClient();
@@ -471,16 +471,16 @@ export async function setTaskParent(
   );
   const task = tasks.find((t) => t.id === taskId);
   if (!task) {
-    throw new Error("업무를 찾을 수 없습니다");
+    throw new Error("Could not find the task");
   }
 
   if (parentId !== null) {
     const parent = tasks.find((t) => t.id === parentId);
     if (!parent) {
-      throw new Error("상위 업무를 찾을 수 없습니다");
+      throw new Error("Could not find the parent task");
     }
     if (isDescendantOf(tasks, taskId, parentId)) {
-      throw new Error("하위 업무를 상위 업무로 지정할 수 없습니다");
+      throw new Error("A child task cannot be set as the parent");
     }
   }
 
@@ -503,7 +503,7 @@ export async function setTaskParent(
     throw new Error(updateError.message);
   }
   if (!updated) {
-    throw new Error("상위 업무 변경이 반영되지 않았습니다");
+    throw new Error("The parent change was not saved");
   }
 
   const actorId = await currentActorId();
