@@ -11,8 +11,19 @@ type GanttBarProps = {
   variant?: "plan" | "work";
   /** 부모가 위치를 잡을 때 true */
   embedded?: boolean;
+  /** 왼쪽 이웃 바와 틈 없이 잇기 위해 왼쪽 모서리·테두리를 없앰 */
+  flushLeft?: boolean;
+  /** 오른쪽 이웃 바와 틈 없이 잇기 위해 오른쪽 모서리·테두리를 없앰 */
+  flushRight?: boolean;
   className?: string;
 };
+
+function barShapeClass(flushLeft?: boolean, flushRight?: boolean): string {
+  if (flushLeft && flushRight) return "rounded-none border-y border-x-0";
+  if (flushLeft) return "rounded-r border-y border-r border-l-0";
+  if (flushRight) return "rounded-l border-y border-l border-r-0";
+  return "rounded border";
+}
 
 export default function GanttBar({
   status,
@@ -22,6 +33,8 @@ export default function GanttBar({
   title,
   variant = "work",
   embedded = false,
+  flushLeft = false,
+  flushRight = false,
   className = "",
 }: GanttBarProps) {
   const left = startIndex * columnWidth + 2;
@@ -30,7 +43,7 @@ export default function GanttBar({
 
   return (
     <div
-      className={`rounded border ${
+      className={`${barShapeClass(flushLeft, flushRight)} ${
         embedded
           ? ""
           : `absolute left-0 ${

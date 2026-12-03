@@ -12,6 +12,9 @@ type WorkLogGanttBarProps = {
   status: TaskStatus;
   left: number;
   width: number;
+  /** 이웃 바와 왼쪽이 붙어 있으면 이음새 둥근 모서리·테두리를 없앤다 */
+  flushLeft?: boolean;
+  flushRight?: boolean;
   /** 툴팁·바 안 표시용 한 줄 메모 (날짜 없음) */
   note?: string | null;
   workLogId: string;
@@ -37,6 +40,8 @@ export default function WorkLogGanttBar({
   status,
   left,
   width,
+  flushLeft = false,
+  flushRight = false,
   note,
   workLogId,
   isPreview,
@@ -107,6 +112,8 @@ export default function WorkLogGanttBar({
         columnWidth={width}
         variant="work"
         embedded
+        flushLeft={flushLeft}
+        flushRight={flushRight}
         className={`${
           disabled
             ? ""
@@ -115,7 +122,9 @@ export default function WorkLogGanttBar({
               : "cursor-pointer"
         } ${
           selected && !isPreview
-            ? "ring-2 ring-sky-500 ring-offset-1 ring-offset-white dark:ring-offset-zinc-900"
+            ? flushLeft || flushRight
+              ? "ring-2 ring-sky-500"
+              : "ring-2 ring-sky-500 ring-offset-1 ring-offset-white dark:ring-offset-zinc-900"
             : ""
         }`}
       />

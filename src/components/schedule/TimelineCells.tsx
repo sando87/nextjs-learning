@@ -14,6 +14,7 @@ import { getPlanBarPlacement } from "@/lib/schedule/plan-bar-placements";
 import {
   type DayHoursOptions,
   getWorkLogBarSegments,
+  tightenCloseWorkLogBars,
 } from "@/lib/schedule/work-log-bar-placements";
 import {
   shouldDeleteWorkLog,
@@ -435,7 +436,7 @@ export default function TimelineCells({
 
   const pending = workLogPending;
 
-  const workLogSegments = useMemo(
+  const rawWorkLogSegments = useMemo(
     () =>
       task.workLogs.flatMap((log) =>
         getWorkLogBarSegments(
@@ -472,7 +473,7 @@ export default function TimelineCells({
     });
   }, [showPlan, task.planRanges, columns, columnWidth, planColumnWidths]);
 
-  const workLogPreviewSegment = useMemo(() => {
+  const rawWorkLogPreview = useMemo(() => {
     if (!isWorkLogEditable || !workLogPreview) return null;
     const range = slotsToTimestamps(
       columns,
@@ -507,6 +508,25 @@ export default function TimelineCells({
     viewMode,
     workLogPreview,
   ]);
+
+  // 줌아웃에서 가까운 작업시간 바는 틈 없이 잇는다. 드래그 중인 바는 미리보기로 대체.
+  const { workLogSegments, workLogPreviewSegment } = useMemo(() => {
+    const visible =
+      draggingWorkLogId == null
+        ? rawWorkLogSegments
+        : rawWorkLogSegments.filter(
+            (seg) => seg.workLogId !== draggingWorkLogId,
+          );
+    const laid = tightenCloseWorkLogBars(
+      rawWorkLogPreview ? [...visible, rawWorkLogPreview] : visible,
+      columnWidth,
+    );
+    return {
+      workLogSegments: laid.filter((seg) => seg.workLogId !== "__preview__"),
+      workLogPreviewSegment:
+        laid.find((seg) => seg.workLogId === "__preview__") ?? null,
+    };
+  }, [columnWidth, draggingWorkLogId, rawWorkLogPreview, rawWorkLogSegments]);
 
   const needsContainerRef = isWorkLogEditable || isPlanEditable;
 
@@ -639,7 +659,6 @@ export default function TimelineCells({
         ) : null}
 
         {workLogSegments.map((seg) => {
-          if (draggingWorkLogId === seg.workLogId) return null;
           const log = task.workLogs.find((l) => l.id === seg.workLogId);
           if (!log) return null;
           const isSelected = selectedWorkLogId === seg.workLogId;
@@ -652,6 +671,8 @@ export default function TimelineCells({
               status={task.status}
               left={seg.left}
               width={seg.width}
+              flushLeft={seg.flushLeft}
+              flushRight={seg.flushRight}
               note={log.note}
               selected={isSelected}
               editingNote={isEditingNote}
@@ -676,6 +697,8 @@ export default function TimelineCells({
             status={task.status}
             left={workLogPreviewSegment.left}
             width={workLogPreviewSegment.width}
+            flushLeft={workLogPreviewSegment.flushLeft}
+            flushRight={workLogPreviewSegment.flushRight}
             isPreview
             disabled
             interactive={false}

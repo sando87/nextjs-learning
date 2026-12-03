@@ -63,7 +63,25 @@ export type WorkLogBarSegment = {
   width: number;
   startIndex?: number;
   span?: number;
+  /** 왼쪽 이웃과 화면에서 붙어 있음 (드래그 대상은 바마다 유지) */
+  flushLeft?: boolean;
+  /** 오른쪽 이웃과 화면에서 붙어 있음 */
+  flushRight?: boolean;
 };
+
+/** 고립된 바 끝 여백. 칸 경계와 구분용 */
+const BAR_END_INSET = 2;
+/** 붙인 경계가 헤어라인으로 다시 갈라지지 않게 1px씩 겹침 */
+const SEAM_OVERLAP = 2;
+
+/**
+ * 줌아웃으로 칸이 좁을수록, 화면에서 가까운 바 사이 틈까지 메운다.
+ * 넓은 칸에서는 시간상 거의 맞닿은 바(인셋 때문에 갈라지던 약 4px)만 붙인다.
+ */
+export function closeGapThresholdPx(columnWidth: number): number {
+  const t = Math.min(1, Math.max(0, (columnWidth - 72) / (280 - 72)));
+  return 10 - t * 6;
+}
 
 /** 일 뷰: 날짜별 가변 폭 기준 위치/길이 */
 function dayViewSegments(
@@ -98,33 +116,20 @@ function dayViewSegments(
     const startLayout = dayLayouts[startColIdx];
     const endLayout = dayLayouts[endColIdx];
     if (!startLayout || !endLayout) return [];
-    const left = dayHourToPixel(startLayout, startDt.getHours()) + 2;
-    const right =
-      dayHourToPixel(endLayout, endIsMidnight ? endLayout.endHour : endHour) -
-      2;
-    return [
-      {
-        segmentKey: log.id,
-        workLogId: log.id,
-        left: Math.max(left, 0),
-        width: Math.max(right - left, 4),
-      },
-    ];
+    const left = dayHourToPixel(startLayout, startDt.getHours());
+    const right = dayHourToPixel(
+      endLayout,
+      endIsMidnight ? endLayout.endHour : endHour,
+    );
+    return [rawSegment(log.id, left, right)];
   }
 
   const startFrac = startDt.getHours() / 24;
   const endFrac = endIsMidnight ? 1 : endHour / 24;
-  const left = startColIdx * columnWidth + startFrac * columnWidth + 2;
-  const right = endColIdx * columnWidth + endFrac * columnWidth - 2;
+  const left = startColIdx * columnWidth + startFrac * columnWidth;
+  const right = endColIdx * columnWidth + endFrac * columnWidth;
 
-  return [
-    {
-      segmentKey: log.id,
-      workLogId: log.id,
-      left: Math.max(left, 0),
-      width: Math.max(right - left, 4),
-    },
-  ];
+  return [rawSegment(log.id, left, right)];
 }
 
 /** 주 뷰: 실제 시작·종료 시각에 맞춘 연속 바 (일 단위 분할 없음) */
@@ -242,14 +247,21 @@ function continuousRangeSegments(
   if (clippedLeft == null || clippedRight == null) return [];
   if (clippedRight <= clippedLeft) return [];
 
-  return [
-    {
-      segmentKey: log.id,
-      workLogId: log.id,
-      left: Math.max(clippedLeft + 2, 0),
-      width: Math.max(clippedRight - clippedLeft - 4, 4),
-    },
-  ];
+  return [rawSegment(log.id, clippedLeft, clippedRight)];
+}
+
+function rawSegment(
+  workLogId: string,
+  left: number,
+  right: number,
+): WorkLogBarSegment {
+  const clampedLeft = Math.max(left, 0);
+  return {
+    segmentKey: workLogId,
+    workLogId,
+    left: clampedLeft,
+    width: Math.max(right - clampedLeft, 1),
+  };
 }
 
 export function getWorkLogBarSegments(
@@ -280,6 +292,75 @@ export function getWorkLogBarSegments(
   return [];
 }
 
+type MutableBar = WorkLogBarSegment & {
+  rawLeft: number;
+  rawRight: number;
+  flushLeft: boolean;
+  flushRight: boolean;
+};
+
+/**
+ * 같은 행의 작업시간 바를 화면에 놓는다.
+ * 줌아웃 상태에서 이웃 바가 가까우면 인셋 틈을 없애 이어 붙여 그린다.
+ * 좌표만 바꾸고, 바(workLogId)는 나누지 않아서 드래그·선택은 바마다 그대로다.
+ */
+export function tightenCloseWorkLogBars(
+  segments: WorkLogBarSegment[],
+  columnWidth: number,
+): WorkLogBarSegment[] {
+  if (segments.length === 0) return [];
+
+  const threshold = closeGapThresholdPx(columnWidth);
+  const items: MutableBar[] = segments
+    .map((seg) => ({
+      ...seg,
+      rawLeft: seg.left,
+      rawRight: seg.left + seg.width,
+      flushLeft: false,
+      flushRight: false,
+    }))
+    .sort((a, b) => a.rawLeft - b.rawLeft || a.rawRight - b.rawRight);
+
+  for (let i = 0; i < items.length - 1; i++) {
+    const prev = items[i];
+    const next = items[i + 1];
+    const gap = next.rawLeft - prev.rawRight;
+    // 많이 겹치면 별개 구간이므로 붙이지 않는다
+    if (gap > threshold || gap < -0.75) continue;
+    if (gap > 0) {
+      const mid = prev.rawRight + gap / 2;
+      prev.rawRight = mid;
+      next.rawLeft = mid;
+    }
+    prev.flushRight = true;
+    next.flushLeft = true;
+  }
+
+  return items.map((item) => {
+    let left = item.rawLeft;
+    let right = item.rawRight;
+    if (!item.flushLeft) left += BAR_END_INSET;
+    if (!item.flushRight) right -= BAR_END_INSET;
+    // 짧은 바는 인셋이 구간을 삼키므로 실제 시각에 맞춘다
+    if (right - left < 2) {
+      left = item.rawLeft;
+      right = item.rawRight;
+    }
+    if (item.flushLeft) left -= SEAM_OVERLAP / 2;
+    if (item.flushRight) right += SEAM_OVERLAP / 2;
+    return {
+      segmentKey: item.segmentKey,
+      workLogId: item.workLogId,
+      left: Math.max(left, 0),
+      width: Math.max(right - left, 2),
+      startIndex: item.startIndex,
+      span: item.span,
+      flushLeft: item.flushLeft,
+      flushRight: item.flushRight,
+    };
+  });
+}
+
 export function getAllWorkLogBarSegments(
   viewMode: ViewMode,
   workLogs: WorkLog[],
@@ -288,15 +369,18 @@ export function getAllWorkLogBarSegments(
   dayLayouts?: DayColumnLayout[],
   dayHoursOptions?: DayHoursOptions,
 ): WorkLogBarSegment[] {
-  return workLogs.flatMap((log) =>
-    getWorkLogBarSegments(
-      viewMode,
-      log,
-      columns,
-      columnWidth,
-      dayLayouts,
-      dayHoursOptions,
+  return tightenCloseWorkLogBars(
+    workLogs.flatMap((log) =>
+      getWorkLogBarSegments(
+        viewMode,
+        log,
+        columns,
+        columnWidth,
+        dayLayouts,
+        dayHoursOptions,
+      ),
     ),
+    columnWidth,
   );
 }
 
