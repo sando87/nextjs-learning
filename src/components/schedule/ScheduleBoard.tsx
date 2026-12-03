@@ -938,6 +938,7 @@ export default function ScheduleBoard({
                   viewMode={viewMode}
                   today={today}
                   dayLayouts={dayLayouts}
+                  useRelativeDates={useRelativeDates}
                   onSeekClick={
                     isReplayMode
                       ? (clientX) => {

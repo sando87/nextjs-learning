@@ -21,6 +21,11 @@ type TimelineHeaderProps = {
   dayLayouts?: DayColumnLayout[];
   /** Replay: 헤더 클릭 시 해당 x로 시점 이동 */
   onSeekClick?: (clientX: number) => void;
+  /**
+   * 상대날짜면 주·월 헤더는 0Week / 0Month만 보여 주고,
+   * 바로 아래 달력 날짜 눈금은 숨긴다.
+   */
+  useRelativeDates?: boolean;
 };
 
 const TODAY_COL_BG = "bg-rose-50/90 dark:bg-rose-950/45";
@@ -149,12 +154,14 @@ export default function TimelineHeader({
   today,
   dayLayouts,
   onSeekClick,
+  useRelativeDates = false,
 }: TimelineHeaderProps) {
   const isDayView = viewMode === "day";
   const isWeekView = viewMode === "week";
   const monthTickMode = viewMode === "month" ? getMonthTickMode(columnWidth) : "none";
-  const showWeekTicks = isWeekView && getWeekDayTickVisible(columnWidth);
-  const showMonthTicks = monthTickMode !== "none";
+  const showWeekTicks =
+    isWeekView && !useRelativeDates && getWeekDayTickVisible(columnWidth);
+  const showMonthTicks = !useRelativeDates && monthTickMode !== "none";
   const useStackedHeader = isDayView || showWeekTicks || showMonthTicks;
 
   return (

@@ -48,7 +48,9 @@ export default function RelativeDateSetting({
           <span className="font-medium">Relative dates</span>
           <span className="mt-0.5 block text-xs text-zinc-500">
             Header dates are offset from the project start date ({projectStartDate}).
-            Examples: 0Day, 1Week, -1Month. Off shows absolute dates (7/24, 2026-07).
+            Day, week, and month columns show 0Day, 0Week, and 0Month. The calendar
+            dates under week and month labels are hidden. Off shows absolute dates
+            (7/24, 7/13~19, 2026-07).
           </span>
         </span>
       </label>
