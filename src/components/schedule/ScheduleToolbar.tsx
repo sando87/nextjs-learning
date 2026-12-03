@@ -34,7 +34,7 @@ type ScheduleToolbarProps = {
   onDiscardDraft?: () => void;
   onReplayModeChange: (enabled: boolean) => void;
   onShowFullDayHoursChange: (enabled: boolean) => void;
-  /** 오늘을 틀고정 우측 기준 위치로 스크롤 */
+  /** 오늘을 보이는 간트 너비의 1/5 지점으로 스크롤 */
   onScrollToToday?: () => void;
   /** 과거 날짜 컬럼 7칸 추가 */
   onExtendPast?: () => void;

@@ -100,7 +100,7 @@ export function shiftDateByColumns(
 /** 버튼으로 과거/미래 컬럼 추가 시 칸 수 (일=7일, 주=7주, 월=7개월) */
 export const TIMELINE_EXTEND_COLUMNS = 7;
 
-/** 오늘 기준 초기 과거 패딩 (1/3 스크롤용, 업무 없어도) */
+/** 오늘 기준 초기 과거 패딩 (1/5 스크롤용, 업무 없어도) */
 export const TIMELINE_INITIAL_PAST_PADDING: Record<ViewMode, number> = {
   day: 7,
   week: 2,

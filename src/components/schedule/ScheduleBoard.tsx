@@ -764,8 +764,8 @@ export default function ScheduleBoard({
       dayLayouts,
     );
     if (todayLeft == null) return;
-    el.scrollLeft = scrollLeftForTodayDefault(el, todayLeft, viewMode);
-  }, [columns, columnWidth, today, dayLayouts, viewMode]);
+    el.scrollLeft = scrollLeftForTodayDefault(el, todayLeft);
+  }, [columns, columnWidth, today, dayLayouts]);
 
   const extendPastColumns = useCallback(() => {
     const el = scrollRef.current;

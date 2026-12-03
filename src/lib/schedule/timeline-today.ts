@@ -1,5 +1,5 @@
 import type { DayColumnLayout } from "@/lib/schedule/day-workday-layout";
-import type { TimelineColumn, ViewMode } from "@/lib/schedule/types";
+import type { TimelineColumn } from "@/lib/schedule/types";
 
 function parseDate(dateStr: string): Date {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -77,30 +77,19 @@ export function todayLeftInTimeline(
 }
 
 /**
- * 일/주 뷰: 틀고정(메타 열) 오른쪽 모서리 → 오늘 컬럼 시작까지 간격 (px).
- * 줌 레벨과 무관한 고정 거리. 여기 숫자만 바꾸면 됨.
+ * 오늘 시작을 보이는 간트 너비의 이 비율 지점에 둔다.
+ * 창 크기·틀고정 열 너비에 따라 클릭 시점의 실제 간트 폭으로 다시 계산한다.
  */
-export const TODAY_SCROLL_GAP_FROM_STICKY_PX = 180;
-
-/** 오늘 왼쪽에 보일 여백: 일/주=틀고정 우측에서 고정 px, 월=차트 1/3 */
-function leftPaddingPxBeforeToday(
-  viewMode: ViewMode,
-  chartAreaWidth: number,
-): number {
-  if (viewMode === "month") {
-    return chartAreaWidth / 3;
-  }
-  return TODAY_SCROLL_GAP_FROM_STICKY_PX;
-}
+const TODAY_LEFT_FRACTION = 1 / 5;
 
 /**
- * 오늘이 차트에 오도록 scrollLeft 계산.
- * 일/주: 틀고정 우측에서 고정 px, 월: 차트 1/3.
+ * 오늘이 보이는 간트 영역 왼쪽에서 1/5 지점에 오도록 scrollLeft 계산.
+ * chart 폭은 스크롤 컨테이너에서 틀고정(메타 열)을 뺀 값이라, 창이 좁거나
+ * 메타 열이 넓어 간트가 좁아지면 그 좁은 너비의 1/5를 쓴다.
  */
 export function scrollLeftForTodayDefault(
   scrollEl: HTMLElement,
   todayLeftPx: number,
-  viewMode: ViewMode,
 ): number {
   const firstTimeline = scrollEl.querySelector(
     "[data-timeline-zoom]",
@@ -114,7 +103,7 @@ export function scrollLeftForTodayDefault(
       : 0;
   const chartAreaWidth = Math.max(0, scrollEl.clientWidth - metaWidth);
   const maxScroll = Math.max(0, scrollEl.scrollWidth - scrollEl.clientWidth);
-  const pad = leftPaddingPxBeforeToday(viewMode, chartAreaWidth);
+  const pad = chartAreaWidth * TODAY_LEFT_FRACTION;
   const next = todayLeftPx - pad;
   return Math.max(0, Math.min(maxScroll, next));
 }
