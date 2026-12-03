@@ -30,10 +30,57 @@ function toHourTimestamp(date: string, hour: number): string {
   return `${date}T${String(hour).padStart(2, "0")}:00:00`;
 }
 
-/** day=컬럼×24 */
-export function getSlotCount(columns: TimelineColumn[], viewMode: ViewMode): number {
-  if (viewMode === "day") return columns.length * 24;
-  return 0;
+export type DayHourRange = { startHour: number; endHour: number };
+
+/** 타임라인에 보이는 달력 날짜 (일=1열 1일, 주=7일, 월=그달 일수) */
+export function listTimelineDates(columns: TimelineColumn[]): string[] {
+  const dates: string[] = [];
+  for (const col of columns) {
+    let cursor = col.startDate;
+    while (cursor <= col.endDate) {
+      dates.push(cursor);
+      cursor = addDaysStr(cursor, 1);
+    }
+  }
+  return dates;
+}
+
+function daysInColumn(col: TimelineColumn): number {
+  let count = 0;
+  let cursor = col.startDate;
+  while (cursor <= col.endDate) {
+    count += 1;
+    cursor = addDaysStr(cursor, 1);
+  }
+  return Math.max(count, 1);
+}
+
+/** 슬롯 = 타임라인 날짜 인덱스 × 24 + 시. 일 뷰는 열이 하루라 기존과 같다. */
+export function getSlotCount(
+  columns: TimelineColumn[],
+  _viewMode: ViewMode,
+): number {
+  return listTimelineDates(columns).length * 24;
+}
+
+/**
+ * 월 뷰 드래그는 걸린 날을 표시 시간대 전체(근무시간 또는 0–24)로 맞춘다.
+ * 빈 범위는 그대로 두어 삭제 판정이 가능하게 한다.
+ */
+export function snapSlotsToFullDays(
+  startSlot: number,
+  endExclusiveSlot: number,
+  dayHours: DayHourRange,
+): { startSlot: number; endExclusiveSlot: number } {
+  if (endExclusiveSlot <= startSlot) {
+    return { startSlot, endExclusiveSlot };
+  }
+  const startDay = Math.floor(startSlot / 24);
+  const lastDay = Math.floor((endExclusiveSlot - 1) / 24);
+  return {
+    startSlot: startDay * 24 + dayHours.startHour,
+    endExclusiveSlot: lastDay * 24 + dayHours.endHour,
+  };
 }
 
 /** 컬럼 시작 시각 (00:00) */
@@ -65,18 +112,23 @@ export function indicesToTimestamps(
   };
 }
 
-/** 픽셀 x → 슬롯 인덱스 (day=컬럼×24+시) */
+/**
+ * 픽셀 x → 슬롯.
+ * 일: 열 안 위치 = 시. 주: 칸(일) 안 위치 = 표시 시간대 시.
+ * 월: 칸 안 위치 = 날짜만 (시각은 저장 때 그날 전체로 맞춤).
+ */
 export function xToSlotIndex(
   clientX: number,
   containerLeft: number,
   columnWidth: number,
   columns: TimelineColumn[],
-  _viewMode: ViewMode,
+  viewMode: ViewMode,
   dayLayouts?: DayColumnLayout[],
+  dayHours?: DayHourRange,
 ): number {
   const x = clientX - containerLeft;
 
-  if (dayLayouts && dayLayouts.length > 0) {
+  if (viewMode === "day" && dayLayouts && dayLayouts.length > 0) {
     const colIndex = xToDayLayoutIndex(x, dayLayouts);
     const layout = dayLayouts[colIndex];
     const span = Math.max(1, layout.endHour - layout.startHour);
@@ -94,14 +146,61 @@ export function xToSlotIndex(
     return colIndex * 24 + hour;
   }
 
+  if (viewMode === "week" || viewMode === "month") {
+    return xToMultiDaySlot(x, columnWidth, columns, viewMode, dayHours);
+  }
+
   const colIndex = Math.max(
     0,
-    Math.min(columns.length - 1, Math.floor(x / columnWidth)),
+    Math.min(columns.length - 1, Math.floor(x / Math.max(columnWidth, 1))),
   );
-
-  const fracInCol = (x - colIndex * columnWidth) / columnWidth;
+  const fracInCol = (x - colIndex * columnWidth) / Math.max(columnWidth, 1);
   const hour = Math.max(0, Math.min(23, Math.floor(fracInCol * 24)));
   return colIndex * 24 + hour;
+}
+
+function xToMultiDaySlot(
+  x: number,
+  columnWidth: number,
+  columns: TimelineColumn[],
+  viewMode: ViewMode,
+  dayHours?: DayHourRange,
+): number {
+  if (columns.length === 0) return 0;
+  const hours = dayHours ?? { startHour: 0, endHour: 24 };
+  const width = Math.max(columnWidth, 1);
+  const colIndex = Math.max(
+    0,
+    Math.min(columns.length - 1, Math.floor(x / width)),
+  );
+  const fracInCol = Math.max(
+    0,
+    Math.min(0.9999, (x - colIndex * width) / width),
+  );
+
+  let dayBase = 0;
+  for (let i = 0; i < colIndex; i++) {
+    dayBase += daysInColumn(columns[i]);
+  }
+  const dayCount = daysInColumn(columns[colIndex]);
+
+  if (viewMode === "month") {
+    const dayInCol = Math.max(
+      0,
+      Math.min(dayCount - 1, Math.floor(fracInCol * dayCount)),
+    );
+    return (dayBase + dayInCol) * 24 + hours.startHour;
+  }
+
+  const scaled = fracInCol * dayCount;
+  const dayInCol = Math.max(0, Math.min(dayCount - 1, Math.floor(scaled)));
+  const fracInDay = Math.max(0, Math.min(0.9999, scaled - dayInCol));
+  const span = Math.max(1, hours.endHour - hours.startHour);
+  const hour = Math.max(
+    hours.startHour,
+    Math.min(hours.endHour - 1, hours.startHour + Math.floor(fracInDay * span)),
+  );
+  return (dayBase + dayInCol) * 24 + hour;
 }
 
 export function slotsToTimestamps(
@@ -110,20 +209,31 @@ export function slotsToTimestamps(
   endExclusiveSlot: number,
   _viewMode: ViewMode,
 ): { startedAt: string; endedAt: string } {
-  const startCol = Math.floor(startSlot / 24);
+  const dates = listTimelineDates(columns);
+  const startDay = Math.floor(startSlot / 24);
   const startHour = startSlot % 24;
-  const endCol = Math.floor(endExclusiveSlot / 24);
+  const endDay = Math.floor(endExclusiveSlot / 24);
   const endHour = endExclusiveSlot % 24;
 
-  const startDate = columns[startCol]?.startDate ?? columns[0].startDate;
+  const startDate =
+    dates[Math.max(0, Math.min(dates.length - 1, startDay))] ??
+    columns[0]?.startDate ??
+    "1970-01-01";
 
-  // 마지막 날 24시(=다음 날 00:00)는 columns 범위를 한 칸 넘김
+  // endHour 0 은 그날 00:00 (전날 24시). 마지막 날 다음은 목록 밖 다음 날.
   let endedAt: string;
-  if (endCol >= columns.length) {
-    const last = columns[columns.length - 1];
-    endedAt = toHourTimestamp(addDaysStr(last.startDate, 1), 0);
+  if (endHour === 0) {
+    if (endDay >= dates.length) {
+      const last = dates[dates.length - 1] ?? startDate;
+      endedAt = toHourTimestamp(addDaysStr(last, 1), 0);
+    } else {
+      endedAt = toHourTimestamp(dates[endDay], 0);
+    }
+  } else if (endDay >= dates.length) {
+    const last = dates[dates.length - 1] ?? startDate;
+    endedAt = toHourTimestamp(addDaysStr(last, 1), 0);
   } else {
-    endedAt = toHourTimestamp(columns[endCol].startDate, endHour);
+    endedAt = toHourTimestamp(dates[endDay], endHour);
   }
 
   return {
@@ -168,20 +278,22 @@ export function splitSlotsByDayWorkHours(
   startSlot: number,
   endExclusiveSlot: number,
   dayLayouts: DayColumnLayout[] | undefined,
-  columnCount: number,
+  dayCount: number,
+  /** 일 뷰 레이아웃이 없을 때(주·월) 표시 시간대로 자른다 */
+  fallbackHours?: DayHourRange,
 ): WorkLogSlotRange[] {
-  if (endExclusiveSlot <= startSlot || columnCount <= 0) return [];
+  if (endExclusiveSlot <= startSlot || dayCount <= 0) return [];
 
   const startDay = Math.floor(startSlot / 24);
   const endDay = Math.floor((endExclusiveSlot - 1) / 24);
   const segments: WorkLogSlotRange[] = [];
 
   for (let day = startDay; day <= endDay; day++) {
-    if (day < 0 || day >= columnCount) continue;
+    if (day < 0 || day >= dayCount) continue;
 
     const layout = dayLayouts?.[day];
-    const dayStartHour = layout?.startHour ?? 0;
-    const dayEndHour = layout?.endHour ?? 24;
+    const dayStartHour = layout?.startHour ?? fallbackHours?.startHour ?? 0;
+    const dayEndHour = layout?.endHour ?? fallbackHours?.endHour ?? 24;
     const dayMin = day * 24 + dayStartHour;
     const dayMaxExclusive = day * 24 + dayEndHour;
 
@@ -227,21 +339,20 @@ export function computeVisibleMoveRange(
   return { startSlot, endExclusiveSlot: lastSlot + 1 };
 }
 
-/** 작업로그 → half-open 슬롯 범위 (day 뷰) */
+/** 작업로그 → half-open 슬롯 범위 (일·주·월, 날짜 인덱스 × 24 + 시) */
 export function workLogToSlotRange(
   startedAt: string,
   endedAt: string,
   columns: TimelineColumn[],
-  viewMode: ViewMode,
+  _viewMode: ViewMode,
 ): { startSlot: number; endExclusiveSlot: number } | null {
-  if (columns.length === 0 || viewMode !== "day") return null;
+  const dates = listTimelineDates(columns);
+  if (dates.length === 0) return null;
 
   const start = parseDateTime(startedAt);
   const end = parseDateTime(endedAt);
-  const startCol = columns.findIndex(
-    (c) => c.startDate === formatDateStr(start),
-  );
-  if (startCol === -1) return null;
+  const startDay = dates.indexOf(formatDateStr(start));
+  if (startDay === -1) return null;
 
   let endExclusiveSlot: number;
   if (
@@ -249,21 +360,23 @@ export function workLogToSlotRange(
     end.getMinutes() === 0 &&
     end.getSeconds() === 0
   ) {
-    const midnightCol = columns.findIndex(
-      (c) => c.startDate === formatDateStr(end),
-    );
-    if (midnightCol === -1) return null;
-    endExclusiveSlot = midnightCol * 24;
+    const endDate = formatDateStr(end);
+    const midnightDay = dates.indexOf(endDate);
+    if (midnightDay !== -1) {
+      endExclusiveSlot = midnightDay * 24;
+    } else if (endDate === addDaysStr(dates[dates.length - 1], 1)) {
+      endExclusiveSlot = dates.length * 24;
+    } else {
+      return null;
+    }
   } else {
-    const endCol = columns.findIndex(
-      (c) => c.startDate === formatDateStr(end),
-    );
-    if (endCol === -1) return null;
-    endExclusiveSlot = endCol * 24 + end.getHours();
+    const endDay = dates.indexOf(formatDateStr(end));
+    if (endDay === -1) return null;
+    endExclusiveSlot = endDay * 24 + end.getHours();
   }
 
   return {
-    startSlot: startCol * 24 + start.getHours(),
+    startSlot: startDay * 24 + start.getHours(),
     endExclusiveSlot,
   };
 }

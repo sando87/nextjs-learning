@@ -6,13 +6,19 @@ import { usePlanDrag } from "@/components/schedule/use-plan-drag";
 import { useWorkLogDrag } from "@/components/schedule/use-work-log-drag";
 import WorkLogGanttBar from "@/components/schedule/WorkLogGanttBar";
 import type { DayColumnLayout } from "@/lib/schedule/day-workday-layout";
-import { totalDayLayoutsWidth } from "@/lib/schedule/day-workday-layout";
+import {
+  resolveBaseDayHours,
+  totalDayLayoutsWidth,
+} from "@/lib/schedule/day-workday-layout";
 import { getPlanBarPlacement } from "@/lib/schedule/plan-bar-placements";
 import {
   type DayHoursOptions,
   getWorkLogBarSegments,
-  previewToSegment,
 } from "@/lib/schedule/work-log-bar-placements";
+import {
+  shouldDeleteWorkLog,
+  slotsToTimestamps,
+} from "@/lib/schedule/work-log-timeline-utils";
 import {
   columnContainsDate,
   todayBandInColumn,
@@ -24,12 +30,14 @@ import {
   getMonthTicks,
   getWeekDayTickVisible,
 } from "@/lib/schedule/timeline-utils";
-import type {
-  PlanRange,
-  Task,
-  TimelineColumn,
-  ViewMode,
-  WorkLog,
+import {
+  DEFAULT_WORKDAY_END_HOUR,
+  DEFAULT_WORKDAY_START_HOUR,
+  type PlanRange,
+  type Task,
+  type TimelineColumn,
+  type ViewMode,
+  type WorkLog,
 } from "@/lib/schedule/types";
 
 import { useWorkLogSelection } from "@/components/schedule/work-log-selection-context";
@@ -139,22 +147,24 @@ export default function TimelineCells({
     isDayView && dayLayouts
       ? totalDayLayoutsWidth(dayLayouts)
       : columns.length * columnWidth;
-  /** 작업시간: 일 뷰 + 진행중/완료만 */
+  /** 작업시간: 진행중/완료. 일·주·월 모두 드래그로 기록 */
   const canEditWorkLogs =
     task.status === "doing" || task.status === "done";
   const isWorkLogEditable =
-    !readOnly &&
-    isDayView &&
-    canEditWorkLogs &&
-    !!onChangeWorkLogs;
-  const isMemoView = isWorkLogEditable;
-  /** 계획: 주·월 항상, 일 뷰에서는 예정만 편집 */
-  const isPlanEditable =
-    !readOnly &&
-    !!onChangePlanRanges &&
-    (viewMode === "week" ||
-      viewMode === "month" ||
-      (isDayView && task.status === "planned"));
+    !readOnly && canEditWorkLogs && !!onChangeWorkLogs;
+  /** 메모 편집은 시 단위가 보이는 일 뷰만 */
+  const isMemoView = isWorkLogEditable && isDayView;
+  const dayHours = useMemo(
+    () =>
+      resolveBaseDayHours(
+        dayHoursOptions?.workdayStartHour ?? DEFAULT_WORKDAY_START_HOUR,
+        dayHoursOptions?.workdayEndHour ?? DEFAULT_WORKDAY_END_HOUR,
+        dayHoursOptions?.showFullDayHours ?? false,
+      ),
+    [dayHoursOptions],
+  );
+  /** 예정시간: 좌우 조절은 유지하고, 빈 칸 우클릭 드래그로 추가 */
+  const isPlanEditable = !readOnly && !!onChangePlanRanges;
   /** 일·주·월 모두 계획 바 표시 (편집은 isPlanEditable) */
   const showPlan =
     viewMode === "day" || viewMode === "week" || viewMode === "month";
@@ -186,8 +196,11 @@ export default function TimelineCells({
   );
 
   const planSelection = usePlanRangeSelection();
+  const clearPlanSelection = planSelection.clear;
+  const selectPlanRange = planSelection.select;
   const selectedPlanRangeId =
     planSelection.taskId === task.id ? planSelection.rangeId : null;
+  const hasPlanSelection = planSelection.rangeId != null;
 
   useEffect(() => {
     if (
@@ -253,6 +266,7 @@ export default function TimelineCells({
     viewMode,
     workLogs: task.workLogs,
     dayLayouts: isDayView ? dayLayouts : undefined,
+    dayHours,
     onChangeWorkLogs: handleChangeWorkLogs,
     onBarClick: isMemoView
       ? (workLogId) => {
@@ -274,16 +288,18 @@ export default function TimelineCells({
   const handleBarSelect = useCallback(
     (workLogId: string) => {
       cancelWorkLogDrag();
+      clearPlanSelection();
       selectWorkLog(workLogId);
     },
-    [cancelWorkLogDrag, selectWorkLog],
+    [cancelWorkLogDrag, clearPlanSelection, selectWorkLog],
   );
 
   const handleEditNote = useCallback(
     (workLogId: string) => {
+      clearPlanSelection();
       startEdit(workLogId);
     },
-    [startEdit],
+    [clearPlanSelection, startEdit],
   );
 
   const handleCancelNote = useCallback(() => {
@@ -396,8 +412,12 @@ export default function TimelineCells({
     enabled: isPlanEditable,
     onChangeRanges: handleChangePlanRanges,
     onSelect: (rangeId) => {
-      if (rangeId) planSelection.select(task.id, rangeId);
-      else planSelection.clear();
+      if (rangeId) {
+        clearWorkLogSelection();
+        selectPlanRange(task.id, rangeId);
+      } else {
+        clearPlanSelection();
+      }
     },
   });
 
@@ -452,17 +472,41 @@ export default function TimelineCells({
     });
   }, [showPlan, task.planRanges, columns, columnWidth, planColumnWidths]);
 
-  const workLogPreviewSegment =
-    isWorkLogEditable && workLogPreview
-      ? previewToSegment(
-          viewMode,
-          workLogPreview.startSlot,
-          workLogPreview.endExclusiveSlot,
-          columnWidth,
-          "__preview__",
-          dayLayouts,
-        )
-      : null;
+  const workLogPreviewSegment = useMemo(() => {
+    if (!isWorkLogEditable || !workLogPreview) return null;
+    const range = slotsToTimestamps(
+      columns,
+      workLogPreview.startSlot,
+      workLogPreview.endExclusiveSlot,
+      viewMode,
+    );
+    if (shouldDeleteWorkLog(range.startedAt, range.endedAt)) return null;
+    const segments = getWorkLogBarSegments(
+      viewMode,
+      {
+        id: "__preview__",
+        taskId: task.id,
+        startedAt: range.startedAt,
+        endedAt: range.endedAt,
+        note: null,
+      },
+      columns,
+      columnWidth,
+      isDayView ? dayLayouts : undefined,
+      dayHoursOptions,
+    );
+    return segments[0] ?? null;
+  }, [
+    columnWidth,
+    columns,
+    dayHoursOptions,
+    dayLayouts,
+    isDayView,
+    isWorkLogEditable,
+    task.id,
+    viewMode,
+    workLogPreview,
+  ]);
 
   const needsContainerRef = isWorkLogEditable || isPlanEditable;
 
@@ -481,17 +525,33 @@ export default function TimelineCells({
         }`}
         style={{ width: totalWidth }}
         onPointerDown={(e) => {
-          if (pending || e.button !== 0) return;
-          if (isWorkLogEditable) {
-            // 선택/편집 해제 후, 드래그해야만 신규 생성 (클릭만으로는 생성 안 함)
+          if (pending) return;
+          // 예정시간이 선택된 상태에서 빈 칸 좌클릭은 선택만 해제
+          if (e.button === 0 && hasPlanSelection) {
+            clearPlanSelection();
+            clearWorkLogSelection();
+            return;
+          }
+          // 좌클릭 드래그 = 작업시간. 작업시간을 넣을 수 없으면 예정시간.
+          if (e.button === 0 && isWorkLogEditable) {
             clearWorkLogSelection();
             startWorkLogCreate(e.clientX, e.clientY);
             return;
           }
-          if (isPlanEditable) {
+          if (e.button === 0 && isPlanEditable) {
+            planSelection.clear();
+            startPlanCreate(e.clientX);
+            return;
+          }
+          // 우클릭 드래그 = 예정시간
+          if (e.button === 2 && isPlanEditable) {
+            e.preventDefault();
             planSelection.clear();
             startPlanCreate(e.clientX);
           }
+        }}
+        onContextMenu={(e) => {
+          if (isPlanEditable) e.preventDefault();
         }}
       >
         {columns.map((col, index) => {

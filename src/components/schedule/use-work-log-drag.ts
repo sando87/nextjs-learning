@@ -5,14 +5,17 @@ import { newTempId } from "@/lib/schedule/schedule-draft-diff";
 import {
   computeVisibleMoveRange,
   getSlotCount,
+  listTimelineDates,
   shouldDeleteWorkLog,
   slotsToTimestamps,
+  snapSlotsToFullDays,
   splitSlotsByDayWorkHours,
   workLogToSlotRange,
   xToSlotIndex,
+  type DayHourRange,
 } from "@/lib/schedule/work-log-timeline-utils";
 import type { TimelineColumn, ViewMode, WorkLog } from "@/lib/schedule/types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type WorkLogDragMode =
   | "create"
@@ -52,6 +55,7 @@ type PendingCreate = {
 };
 
 const DRAG_THRESHOLD_PX = 5;
+const FULL_DAY_HOURS: DayHourRange = { startHour: 0, endHour: 24 };
 
 type UseWorkLogDragOptions = {
   taskId: string;
@@ -60,74 +64,89 @@ type UseWorkLogDragOptions = {
   viewMode: ViewMode;
   workLogs: WorkLog[];
   dayLayouts?: DayColumnLayout[];
+  /** 주·월에서 칸 안 시각을 표시 시간대에 맞출 때 사용 */
+  dayHours?: DayHourRange;
   onBarClick?: (workLogId: string, anchor: { x: number; y: number }) => void;
   /** draft: 해당 업무 workLogs 전체 교체 */
   onChangeWorkLogs: (taskId: string, workLogs: WorkLog[]) => void;
 };
 
+type PreviewContext = {
+  slotCount: number;
+  dayLayouts?: DayColumnLayout[];
+  /** 주 뷰: 야간을 건너뛰고 길이를 유지할 때 쓰는 날짜별 표시 시 */
+  moveLayouts?: DayColumnLayout[];
+  viewMode: ViewMode;
+  dayHours: DayHourRange;
+};
+
 /** 날짜 경계 클램프 없이 미리보기 범위 계산 (저장 시 근무시 단위로 분할) */
-function computePreview(
-  state: DragState,
-  slotCount: number,
-  dayLayouts?: DayColumnLayout[],
-): WorkLogPreview {
+function computePreview(state: DragState, ctx: PreviewContext): WorkLogPreview {
+  const { slotCount, dayLayouts, moveLayouts, viewMode, dayHours } = ctx;
   const { mode, anchorSlot, currentSlot, origStart, origEndExclusive } = state;
+
+  let preview: WorkLogPreview;
 
   if (mode === "create") {
     const start = Math.max(0, Math.min(anchorSlot, currentSlot));
-    const end = Math.min(
-      slotCount,
-      Math.max(anchorSlot, currentSlot) + 1,
-    );
-    return { startSlot: start, endExclusiveSlot: end, isNew: true };
-  }
-
-  if (mode === "resize-start") {
+    const end = Math.min(slotCount, Math.max(anchorSlot, currentSlot) + 1);
+    preview = { startSlot: start, endExclusiveSlot: end, isNew: true };
+  } else if (mode === "resize-start") {
     const endCap = Math.min(origEndExclusive, slotCount);
     const start = Math.max(0, Math.min(currentSlot, endCap));
-    return {
+    preview = {
       startSlot: start,
       endExclusiveSlot: endCap,
       isNew: false,
     };
-  }
-
-  if (mode === "resize-end") {
+  } else if (mode === "resize-end") {
     const startCap = Math.max(0, origStart);
-    const endEx = Math.max(
-      startCap,
-      Math.min(slotCount, currentSlot + 1),
-    );
-    return {
+    const endEx = Math.max(startCap, Math.min(slotCount, currentSlot + 1));
+    preview = {
       startSlot: startCap,
       endExclusiveSlot: endEx,
       isNew: false,
     };
-  }
-
-  // move: 표시 근무시만 이어 붙여 길이를 유지 (야간 공백은 건너뜀)
-  if (dayLayouts && dayLayouts.length > 0) {
-    const moved = computeVisibleMoveRange(
-      origStart,
-      origEndExclusive,
-      anchorSlot,
-      currentSlot,
-      dayLayouts,
-    );
+  } else {
+    // move: 표시 근무시만 이어 붙여 길이를 유지 (야간 공백은 건너뜀)
+    const layouts =
+      dayLayouts && dayLayouts.length > 0 ? dayLayouts : moveLayouts;
+    const moved =
+      layouts && layouts.length > 0
+        ? computeVisibleMoveRange(
+            origStart,
+            origEndExclusive,
+            anchorSlot,
+            currentSlot,
+            layouts,
+          )
+        : null;
     if (moved) {
-      return { ...moved, isNew: false };
+      preview = { ...moved, isNew: false };
+    } else {
+      const span = Math.max(1, origEndExclusive - origStart);
+      const delta = currentSlot - anchorSlot;
+      let start = origStart + delta;
+      start = Math.max(0, Math.min(Math.max(0, slotCount - span), start));
+      preview = {
+        startSlot: start,
+        endExclusiveSlot: start + span,
+        isNew: false,
+      };
     }
   }
 
-  const span = Math.max(1, origEndExclusive - origStart);
-  const delta = currentSlot - anchorSlot;
-  let start = origStart + delta;
-  start = Math.max(0, Math.min(Math.max(0, slotCount - span), start));
-  return {
-    startSlot: start,
-    endExclusiveSlot: start + span,
-    isNew: false,
-  };
+  // 월: 드래그한 날은 시각과 무관하게 그날 전체
+  if (viewMode === "month" && preview.endExclusiveSlot > preview.startSlot) {
+    const snapped = snapSlotsToFullDays(
+      preview.startSlot,
+      preview.endExclusiveSlot,
+      dayHours,
+    );
+    return { ...preview, ...snapped };
+  }
+
+  return preview;
 }
 
 export function useWorkLogDrag({
@@ -137,6 +156,7 @@ export function useWorkLogDrag({
   viewMode,
   workLogs,
   dayLayouts,
+  dayHours: dayHoursProp,
   onBarClick,
   onChangeWorkLogs,
 }: UseWorkLogDragOptions) {
@@ -157,6 +177,32 @@ export function useWorkLogDrag({
   );
 
   const slotCount = getSlotCount(columns, viewMode);
+  const dayHours = dayHoursProp ?? FULL_DAY_HOURS;
+
+  // 주 뷰는 열 너비가 균일해서 일 뷰 레이아웃이 없다. 표시 시만 이어 붙인다.
+  const moveLayouts = useMemo(() => {
+    if (viewMode !== "week" || (dayLayouts && dayLayouts.length > 0)) {
+      return undefined;
+    }
+    return listTimelineDates(columns).map((date) => ({
+      date,
+      startHour: dayHours.startHour,
+      endHour: dayHours.endHour,
+      width: 0,
+      offset: 0,
+    }));
+  }, [columns, dayHours.endHour, dayHours.startHour, dayLayouts, viewMode]);
+
+  const previewCtx = useMemo<PreviewContext>(
+    () => ({
+      slotCount,
+      dayLayouts,
+      moveLayouts,
+      viewMode,
+      dayHours,
+    }),
+    [dayHours, dayLayouts, moveLayouts, slotCount, viewMode],
+  );
 
   const slotAt = useCallback(
     (clientX: number) => {
@@ -169,9 +215,10 @@ export function useWorkLogDrag({
         columns,
         viewMode,
         dayLayouts,
+        dayHours,
       );
     },
-    [columnWidth, columns, viewMode, dayLayouts],
+    [columnWidth, columns, dayHours, dayLayouts, viewMode],
   );
 
   const activateBarDrag = useCallback((pendingBar: PendingBar) => {
@@ -213,12 +260,11 @@ export function useWorkLogDrag({
             origStart: pendingCreate.anchorSlot,
             origEndExclusive: pendingCreate.anchorSlot + 1,
           },
-          getSlotCount(columns, viewMode),
-          dayLayouts,
+          previewCtx,
         ),
       );
     },
-    [columns, dayLayouts, viewMode],
+    [previewCtx],
   );
 
   /** 진행 중 드래그/생성을 저장 없이 중단 */
@@ -237,7 +283,8 @@ export function useWorkLogDrag({
         range.startSlot,
         range.endExclusiveSlot,
         dayLayouts,
-        columns.length,
+        listTimelineDates(columns).length,
+        dayHours,
       );
 
       const current = workLogsRef.current;
@@ -316,7 +363,7 @@ export function useWorkLogDrag({
       }
       onChangeWorkLogsRef.current(taskId, next);
     },
-    [columns, dayLayouts, taskId, viewMode],
+    [columns, dayHours, dayLayouts, taskId, viewMode],
   );
 
   const endDrag = useCallback(() => {
@@ -325,9 +372,9 @@ export function useWorkLogDrag({
     setPreview(null);
     setDraggingWorkLogId(null);
     if (!state) return;
-    const range = computePreview(state, slotCount, dayLayouts);
+    const range = computePreview(state, previewCtx);
     persist(state, range);
-  }, [dayLayouts, persist, slotCount]);
+  }, [persist, previewCtx]);
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -357,7 +404,7 @@ export function useWorkLogDrag({
       const state = dragRef.current;
       if (!state) return;
       state.currentSlot = slotAt(e.clientX);
-      setPreview(computePreview(state, slotCount, dayLayouts));
+      setPreview(computePreview(state, previewCtx));
     };
 
     const onUp = () => {
@@ -388,10 +435,9 @@ export function useWorkLogDrag({
   }, [
     activateBarDrag,
     activateCreateDrag,
-    dayLayouts,
     endDrag,
+    previewCtx,
     slotAt,
-    slotCount,
   ]);
 
   const startCreate = useCallback(

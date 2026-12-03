@@ -39,6 +39,8 @@ export default function PlanGanttBar({
       title={title}
       onPointerDown={(e) => {
         if (disabled || isPreview || !interactive || !onBarPointerDown) return;
+        // 우클릭은 행으로 넘겨 예정시간 생성. 좌우 길이 조절은 좌클릭 유지
+        if (e.button !== 0) return;
         e.stopPropagation();
         e.preventDefault();
         const rect = e.currentTarget.getBoundingClientRect();

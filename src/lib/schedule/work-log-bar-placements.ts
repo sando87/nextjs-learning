@@ -4,7 +4,6 @@ import {
   hourToVisibleDayFrac,
   resolveBaseDayHours,
 } from "./day-workday-layout";
-import { slotToPixelWithLayouts } from "./work-log-timeline-utils";
 import type { TimelineColumn, ViewMode, WorkLog } from "./types";
 import {
   DEFAULT_WORKDAY_END_HOUR,
@@ -301,39 +300,3 @@ export function getAllWorkLogBarSegments(
   );
 }
 
-/** day 뷰 드래그 미리보기 → 픽셀 세그먼트 */
-export function previewToSegment(
-  viewMode: ViewMode,
-  startSlot: number,
-  endExclusiveSlot: number,
-  columnWidth: number,
-  key: string,
-  dayLayouts?: DayColumnLayout[],
-): WorkLogBarSegment | null {
-  if (endExclusiveSlot <= startSlot) return null;
-
-  if (viewMode === "day") {
-    const left =
-      (dayLayouts
-        ? slotToPixelWithLayouts(startSlot, dayLayouts)
-        : slotToPixel(startSlot, columnWidth)) + 2;
-    const right =
-      (dayLayouts
-        ? slotToPixelWithLayouts(endExclusiveSlot, dayLayouts)
-        : slotToPixel(endExclusiveSlot, columnWidth)) - 2;
-    return {
-      segmentKey: key,
-      workLogId: key,
-      left: Math.max(left, 0),
-      width: Math.max(right - left, 4),
-    };
-  }
-
-  return null;
-}
-
-function slotToPixel(slot: number, columnWidth: number): number {
-  const col = Math.floor(slot / 24);
-  const hour = slot % 24;
-  return col * columnWidth + (hour / 24) * columnWidth;
-}

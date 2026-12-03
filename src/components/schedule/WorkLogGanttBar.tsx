@@ -75,6 +75,8 @@ export default function WorkLogGanttBar({
       title={!editingNote && noteText ? noteText : undefined}
       onPointerDown={(e) => {
         if (disabled || isPreview || editingNote || !interactive) return;
+        // 우클릭은 행으로 넘겨 예정시간 생성
+        if (e.button !== 0) return;
         e.stopPropagation();
         // 다른 바 선택 시 이전 선택/편집/드래그를 즉시 중단
         if (!selected) {
