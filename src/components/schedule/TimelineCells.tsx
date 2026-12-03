@@ -1,6 +1,7 @@
 "use client";
 
 import PlanGanttBar from "@/components/schedule/PlanGanttBar";
+import { usePlanRangeSelection } from "@/components/schedule/plan-range-selection-context";
 import { usePlanDrag } from "@/components/schedule/use-plan-drag";
 import { useWorkLogDrag } from "@/components/schedule/use-work-log-drag";
 import WorkLogGanttBar from "@/components/schedule/WorkLogGanttBar";
@@ -23,7 +24,14 @@ import {
   getMonthTicks,
   getWeekDayTickVisible,
 } from "@/lib/schedule/timeline-utils";
-import type { Task, TimelineColumn, ViewMode, WorkLog } from "@/lib/schedule/types";
+import type {
+  PlanRange,
+  Task,
+  TimelineColumn,
+  ViewMode,
+  WorkLog,
+} from "@/lib/schedule/types";
+
 import { useWorkLogSelection } from "@/components/schedule/work-log-selection-context";
 import { useCallback, useEffect, useMemo } from "react";
 
@@ -38,11 +46,7 @@ type TimelineCellsProps = {
   dayHoursOptions?: DayHoursOptions;
   /** Replay 등: 드래그/생성 비활성 */
   readOnly?: boolean;
-  onChangeDates?: (
-    taskId: string,
-    startDate: string | null,
-    endDate: string | null,
-  ) => void;
+  onChangePlanRanges?: (taskId: string, planRanges: PlanRange[]) => void;
   onChangeWorkLogs?: (taskId: string, workLogs: WorkLog[]) => void;
 };
 
@@ -127,7 +131,7 @@ export default function TimelineCells({
   dayLayouts,
   dayHoursOptions,
   readOnly = false,
-  onChangeDates,
+  onChangePlanRanges,
   onChangeWorkLogs,
 }: TimelineCellsProps) {
   const isDayView = viewMode === "day";
@@ -147,7 +151,7 @@ export default function TimelineCells({
   /** 계획: 주·월 항상, 일 뷰에서는 예정만 편집 */
   const isPlanEditable =
     !readOnly &&
-    !!onChangeDates &&
+    !!onChangePlanRanges &&
     (viewMode === "week" ||
       viewMode === "month" ||
       (isDayView && task.status === "planned"));
@@ -181,16 +185,58 @@ export default function TimelineCells({
     [onChangeWorkLogs],
   );
 
-  const handleChangeDates = useCallback(
-    (
-      taskId: string,
-      startDate: string | null,
-      endDate: string | null,
-    ) => {
-      onChangeDates?.(taskId, startDate, endDate);
+  const planSelection = usePlanRangeSelection();
+  const selectedPlanRangeId =
+    planSelection.taskId === task.id ? planSelection.rangeId : null;
+
+  useEffect(() => {
+    if (
+      selectedPlanRangeId &&
+      !task.planRanges.some((range) => range.id === selectedPlanRangeId)
+    ) {
+      planSelection.clear();
+    }
+  }, [planSelection, selectedPlanRangeId, task.planRanges]);
+
+  const handleChangePlanRanges = useCallback(
+    (ranges: PlanRange[]) => {
+      onChangePlanRanges?.(task.id, ranges);
     },
-    [onChangeDates],
+    [onChangePlanRanges, task.id],
   );
+
+  useEffect(() => {
+    if (!isPlanEditable || !selectedPlanRangeId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Delete") return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("[data-task-form]")) return;
+      if (
+        el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.isContentEditable)
+      ) {
+        return;
+      }
+      e.preventDefault();
+      const rangeId = selectedPlanRangeId;
+      planSelection.clear();
+      onChangePlanRanges?.(
+        task.id,
+        task.planRanges.filter((range) => range.id !== rangeId),
+      );
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    isPlanEditable,
+    onChangePlanRanges,
+    planSelection,
+    selectedPlanRangeId,
+    task.id,
+    task.planRanges,
+  ]);
 
   const {
     containerRef: workLogContainerRef,
@@ -339,20 +385,20 @@ export default function TimelineCells({
   const {
     containerRef: planContainerRef,
     previewPlacement: planPreviewPlacement,
-    pending: planPending,
-    dragging: planDragging,
-    hasPlan,
+    draggingRangeId,
     startCreate: startPlanCreate,
     startBarPointerDown: startPlanBarPointerDown,
   } = usePlanDrag({
-    taskId: task.id,
     columns,
     columnWidth,
     columnWidths: planColumnWidths,
-    startDate: task.startDate,
-    endDate: task.endDate,
+    ranges: task.planRanges,
     enabled: isPlanEditable,
-    onChangeDates: handleChangeDates,
+    onChangeRanges: handleChangePlanRanges,
+    onSelect: (rangeId) => {
+      if (rangeId) planSelection.select(task.id, rangeId);
+      else planSelection.clear();
+    },
   });
 
   const setContainerRef = useCallback(
@@ -367,7 +413,7 @@ export default function TimelineCells({
     [workLogContainerRef, planContainerRef],
   );
 
-  const pending = workLogPending || planPending;
+  const pending = workLogPending;
 
   const workLogSegments = useMemo(
     () =>
@@ -392,26 +438,19 @@ export default function TimelineCells({
     ],
   );
 
-  const planPlacement = useMemo(
-    () =>
-      showPlan
-        ? getPlanBarPlacement(
-            task.startDate,
-            task.endDate,
-            columns,
-            columnWidth,
-            planColumnWidths,
-          )
-        : null,
-    [
-      showPlan,
-      task.startDate,
-      task.endDate,
-      columns,
-      columnWidth,
-      planColumnWidths,
-    ],
-  );
+  const planBars = useMemo(() => {
+    if (!showPlan) return [];
+    return task.planRanges.flatMap((range) => {
+      const placement = getPlanBarPlacement(
+        range.startDate,
+        range.endDate,
+        columns,
+        columnWidth,
+        planColumnWidths,
+      );
+      return placement ? [{ range, ...placement }] : [];
+    });
+  }, [showPlan, task.planRanges, columns, columnWidth, planColumnWidths]);
 
   const workLogPreviewSegment =
     isWorkLogEditable && workLogPreview
@@ -438,9 +477,7 @@ export default function TimelineCells({
       <div
         ref={needsContainerRef ? setContainerRef : undefined}
         className={`relative flex h-full select-none ${
-          isWorkLogEditable || (isPlanEditable && !hasPlan)
-            ? "cursor-crosshair"
-            : ""
+          isWorkLogEditable || isPlanEditable ? "cursor-crosshair" : ""
         }`}
         style={{ width: totalWidth }}
         onPointerDown={(e) => {
@@ -451,7 +488,8 @@ export default function TimelineCells({
             startWorkLogCreate(e.clientX, e.clientY);
             return;
           }
-          if (isPlanEditable && !hasPlan) {
+          if (isPlanEditable) {
+            planSelection.clear();
             startPlanCreate(e.clientX);
           }
         }}
@@ -504,18 +542,30 @@ export default function TimelineCells({
           );
         })}
 
-        {showPlan && planPlacement && !planDragging ? (
-          <PlanGanttBar
-            left={planPlacement.left}
-            width={planPlacement.width}
-            title={`Plan ${task.startDate}–${task.endDate}`}
-            interactive={isPlanEditable}
-            disabled={pending}
-            onBarPointerDown={
-              isPlanEditable ? startPlanBarPointerDown : undefined
-            }
-          />
-        ) : null}
+        {planBars.map((bar) =>
+          draggingRangeId === bar.range.id ? null : (
+            <PlanGanttBar
+              key={bar.range.id}
+              left={bar.left}
+              width={bar.width}
+              title={`Expected ${bar.range.startDate}–${bar.range.endDate}`}
+              selected={selectedPlanRangeId === bar.range.id}
+              interactive={isPlanEditable}
+              disabled={pending}
+              onBarPointerDown={
+                isPlanEditable
+                  ? (mode, clientX, clientY) =>
+                      startPlanBarPointerDown(
+                        bar.range.id,
+                        mode,
+                        clientX,
+                        clientY,
+                      )
+                  : undefined
+              }
+            />
+          ),
+        )}
 
         {showPlan && planPreviewPlacement ? (
           <PlanGanttBar

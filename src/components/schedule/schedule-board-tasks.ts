@@ -44,11 +44,20 @@ export function sortTasks(tasks: Task[], sortKey: SortKey) {
     if (sortKey === "priority") return a.priority - b.priority;
     if (sortKey === "title") return a.title.localeCompare(b.title);
     if (sortKey === "status") return a.status.localeCompare(b.status);
-    const aDate = a.startDate ?? "9999-99-99";
-    const bDate = b.startDate ?? "9999-99-99";
+    const aDate = earliestPlanDate(a);
+    const bDate = earliestPlanDate(b);
     return aDate.localeCompare(bDate);
   });
   return copy;
+}
+
+/** 정렬 키 startDate는 저장된 값 호환용. 기준은 가장 이른 예상일 */
+function earliestPlanDate(task: Task): string {
+  if (task.planRanges.length === 0) return "9999-99-99";
+  return task.planRanges.reduce(
+    (min, range) => (range.startDate < min ? range.startDate : min),
+    task.planRanges[0].startDate,
+  );
 }
 
 /** 드롭 위치(insertIndex in without-moved list) 기준 앞/뒤 이웃 */

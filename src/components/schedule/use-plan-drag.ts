@@ -1,33 +1,31 @@
 "use client";
 
 import { getPlanBarPlacement } from "@/lib/schedule/plan-bar-placements";
+import type { PlanBarPlacement } from "@/lib/schedule/plan-bar-placements";
+import { newPlanRangeId } from "@/lib/schedule/plan-ranges";
 import {
   datesToPlanSlotRange,
   getPlanDaySlotCount,
   planSlotsToDates,
   xToPlanDaySlot,
 } from "@/lib/schedule/plan-timeline-utils";
-import type { TimelineColumn } from "@/lib/schedule/types";
+import type { PlanRange, TimelineColumn } from "@/lib/schedule/types";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type PlanDragMode = "create" | "resize-start" | "resize-end" | "move";
 
 type DragState = {
   mode: PlanDragMode;
+  rangeId: string;
   anchorSlot: number;
   currentSlot: number;
   origStart: number;
   origEndExclusive: number;
 };
 
-export type PlanPreview = {
-  startSlot: number;
-  endExclusiveSlot: number;
-  isNew: boolean;
-};
-
 type PendingBar = {
   mode: Exclude<PlanDragMode, "create">;
+  rangeId: string;
   anchorSlot: number;
   origStart: number;
   origEndExclusive: number;
@@ -38,176 +36,176 @@ type PendingBar = {
 const DRAG_THRESHOLD_PX = 5;
 
 type UsePlanDragOptions = {
-  taskId: string;
   columns: TimelineColumn[];
   columnWidth: number;
-  /** 일 뷰 가변 열 너비 */
   columnWidths?: number[];
-  startDate: string | null;
-  endDate: string | null;
+  ranges: PlanRange[];
   enabled: boolean;
-  /** draft: 계획 일정 반영 (null=삭제) */
-  onChangeDates: (
-    taskId: string,
-    startDate: string | null,
-    endDate: string | null,
-  ) => void;
+  onChangeRanges: (ranges: PlanRange[]) => void;
+  onSelect: (rangeId: string | null) => void;
 };
 
-function computePreview(state: DragState, slotCount: number): PlanPreview {
+function computePreview(state: DragState, slotCount: number) {
   const { mode, anchorSlot, currentSlot, origStart, origEndExclusive } = state;
-
   if (mode === "create") {
     const start = Math.min(anchorSlot, currentSlot);
-    const end = Math.max(anchorSlot, currentSlot) + 1;
-    return { startSlot: start, endExclusiveSlot: end, isNew: true };
+    return { startSlot: start, endExclusiveSlot: Math.max(anchorSlot, currentSlot) + 1 };
   }
-
   if (mode === "resize-start") {
-    // 끝까지 줄이면 start === endExclusive → 삭제 대상
-    const start = Math.max(0, Math.min(currentSlot, origEndExclusive));
     return {
-      startSlot: start,
+      startSlot: Math.max(0, Math.min(currentSlot, origEndExclusive)),
       endExclusiveSlot: origEndExclusive,
-      isNew: false,
     };
   }
-
   if (mode === "resize-end") {
-    const endEx = Math.max(origStart, Math.min(slotCount, currentSlot + 1));
     return {
       startSlot: origStart,
-      endExclusiveSlot: endEx,
-      isNew: false,
+      endExclusiveSlot: Math.max(origStart, Math.min(slotCount, currentSlot + 1)),
     };
   }
-
   const span = origEndExclusive - origStart;
-  const delta = currentSlot - anchorSlot;
-  let start = origStart + delta;
-  start = Math.max(0, Math.min(slotCount - span, start));
-  return {
-    startSlot: start,
-    endExclusiveSlot: start + span,
-    isNew: false,
-  };
+  let start = origStart + (currentSlot - anchorSlot);
+  start = Math.max(0, Math.min(Math.max(slotCount - span, 0), start));
+  return { startSlot: start, endExclusiveSlot: start + span };
+}
+
+export function getPlanBarDragMode(
+  clientX: number,
+  rect: DOMRect,
+): Exclude<PlanDragMode, "create"> {
+  const handle = 6;
+  const x = clientX - rect.left;
+  if (x <= handle) return "resize-start";
+  if (x >= rect.width - handle) return "resize-end";
+  return "move";
 }
 
 export function usePlanDrag({
-  taskId,
   columns,
   columnWidth,
   columnWidths,
-  startDate,
-  endDate,
+  ranges,
   enabled,
-  onChangeDates,
+  onChangeRanges,
+  onSelect,
 }: UsePlanDragOptions) {
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
-  const pendingBarRef = useRef<PendingBar | null>(null);
-  const onChangeDatesRef = useRef(onChangeDates);
-  onChangeDatesRef.current = onChangeDates;
+  const pendingRef = useRef<PendingBar | null>(null);
+  const rangesRef = useRef(ranges);
+  const onChangeRef = useRef(onChangeRanges);
+  const onSelectRef = useRef(onSelect);
+  rangesRef.current = ranges;
+  onChangeRef.current = onChangeRanges;
+  onSelectRef.current = onSelect;
 
-  const [preview, setPreview] = useState<PlanPreview | null>(null);
-  const [dragging, setDragging] = useState(false);
+  const [previewPlacement, setPreviewPlacement] =
+    useState<PlanBarPlacement | null>(null);
+  const [draggingRangeId, setDraggingRangeId] = useState<string | null>(null);
 
   const slotCount = getPlanDaySlotCount(columns);
-  const hasPlan = Boolean(startDate && endDate);
 
   const slotAt = useCallback(
     (clientX: number) => {
       const rect = containerRef.current?.getBoundingClientRect();
       if (!rect) return 0;
-      return xToPlanDaySlot(
-        clientX,
-        rect.left,
-        columnWidth,
-        columns,
-        columnWidths,
-      );
+      return xToPlanDaySlot(clientX, rect.left, columnWidth, columns, columnWidths);
     },
     [columnWidth, columnWidths, columns],
   );
 
-  const activateBarDrag = useCallback((pendingBar: PendingBar) => {
-    dragRef.current = {
-      mode: pendingBar.mode,
-      anchorSlot: pendingBar.anchorSlot,
-      currentSlot: pendingBar.anchorSlot,
-      origStart: pendingBar.origStart,
-      origEndExclusive: pendingBar.origEndExclusive,
-    };
-    setDragging(true);
-    setPreview({
-      startSlot: pendingBar.origStart,
-      endExclusiveSlot: pendingBar.origEndExclusive,
-      isNew: false,
-    });
-  }, []);
-
-  const persist = useCallback(
-    (state: DragState, range: PlanPreview) => {
-      // 리사이즈로 길이가 0이 되면 계획 일정 삭제
-      if (
-        state.mode !== "create" &&
-        range.endExclusiveSlot <= range.startSlot
-      ) {
-        onChangeDatesRef.current(taskId, null, null);
+  const showPreview = useCallback(
+    (state: DragState) => {
+      const preview = computePreview(state, slotCount);
+      if (preview.endExclusiveSlot <= preview.startSlot) {
+        setPreviewPlacement(null);
         return;
       }
-
-      if (range.endExclusiveSlot <= range.startSlot) return;
-
-      const dates = planSlotsToDates(
-        columns,
-        range.startSlot,
-        range.endExclusiveSlot,
+      const dates = planSlotsToDates(columns, preview.startSlot, preview.endExclusiveSlot);
+      setPreviewPlacement(
+        dates
+          ? getPlanBarPlacement(
+              dates.startDate,
+              dates.endDate,
+              columns,
+              columnWidth,
+              columnWidths,
+            )
+          : null,
       );
-      if (!dates) return;
-
-      onChangeDatesRef.current(taskId, dates.startDate, dates.endDate);
     },
-    [columns, taskId],
+    [columnWidth, columnWidths, columns, slotCount],
   );
 
   const endDrag = useCallback(() => {
     const state = dragRef.current;
     dragRef.current = null;
-    setPreview(null);
-    setDragging(false);
+    setPreviewPlacement(null);
+    setDraggingRangeId(null);
     if (!state) return;
-    const range = computePreview(state, slotCount);
-    persist(state, range);
-  }, [persist, slotCount]);
+    const preview = computePreview(state, slotCount);
+    const current = rangesRef.current;
+    if (preview.endExclusiveSlot <= preview.startSlot) {
+      onChangeRef.current(current.filter((range) => range.id !== state.rangeId));
+      onSelectRef.current(null);
+      return;
+    }
+    const dates = planSlotsToDates(columns, preview.startSlot, preview.endExclusiveSlot);
+    if (!dates) return;
+    if (state.mode === "create") {
+      onChangeRef.current([
+        ...current,
+        { id: state.rangeId, startDate: dates.startDate, endDate: dates.endDate },
+      ]);
+    } else {
+      onChangeRef.current(
+        current.map((range) =>
+          range.id === state.rangeId
+            ? { ...range, startDate: dates.startDate, endDate: dates.endDate }
+            : range,
+        ),
+      );
+    }
+    onSelectRef.current(state.rangeId);
+  }, [columns, slotCount]);
 
   useEffect(() => {
     if (!enabled) return;
 
     const onMove = (e: PointerEvent) => {
-      const pendingBar = pendingBarRef.current;
-      if (pendingBar && !dragRef.current) {
-        const dx = e.clientX - pendingBar.startX;
-        const dy = e.clientY - pendingBar.startY;
-        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
-          pendingBarRef.current = null;
-          activateBarDrag(pendingBar);
-        } else {
-          return;
-        }
+      const pending = pendingRef.current;
+      if (pending && !dragRef.current) {
+        const dx = e.clientX - pending.startX;
+        const dy = e.clientY - pending.startY;
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        pendingRef.current = null;
+        const state: DragState = {
+          mode: pending.mode,
+          rangeId: pending.rangeId,
+          anchorSlot: pending.anchorSlot,
+          currentSlot: pending.anchorSlot,
+          origStart: pending.origStart,
+          origEndExclusive: pending.origEndExclusive,
+        };
+        dragRef.current = state;
+        setDraggingRangeId(pending.rangeId);
+        showPreview(state);
+        return;
       }
-
       const state = dragRef.current;
       if (!state) return;
       state.currentSlot = slotAt(e.clientX);
-      setPreview(computePreview(state, slotCount));
+      showPreview(state);
     };
 
     const onUp = () => {
-      if (pendingBarRef.current && !dragRef.current) {
-        pendingBarRef.current = null;
+      const pending = pendingRef.current;
+      if (pending && !dragRef.current) {
+        pendingRef.current = null;
+        onSelectRef.current(pending.rangeId);
         return;
       }
+      if (!dragRef.current) return;
       endDrag();
     };
 
@@ -217,85 +215,58 @@ export function usePlanDrag({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
     };
-  }, [activateBarDrag, enabled, endDrag, slotAt, slotCount]);
+  }, [enabled, endDrag, showPreview, slotAt]);
 
   const startCreate = useCallback(
     (clientX: number) => {
-      if (!enabled || hasPlan || pendingBarRef.current) return;
+      if (!enabled || dragRef.current || pendingRef.current) return;
       const slot = slotAt(clientX);
-      dragRef.current = {
+      const state: DragState = {
         mode: "create",
+        rangeId: newPlanRangeId(),
         anchorSlot: slot,
         currentSlot: slot,
         origStart: slot,
         origEndExclusive: slot + 1,
       };
-      setDragging(true);
-      setPreview({ startSlot: slot, endExclusiveSlot: slot + 1, isNew: true });
+      dragRef.current = state;
+      setDraggingRangeId(state.rangeId);
+      showPreview(state);
     },
-    [enabled, hasPlan, slotAt],
+    [enabled, showPreview, slotAt],
   );
 
   const startBarPointerDown = useCallback(
     (
+      rangeId: string,
       mode: Exclude<PlanDragMode, "create">,
       clientX: number,
       clientY: number,
     ) => {
-      if (!enabled || !startDate || !endDate) return;
-      const range = datesToPlanSlotRange(startDate, endDate, columns);
+      if (!enabled || dragRef.current) return;
+      const range = rangesRef.current.find((item) => item.id === rangeId);
       if (!range) return;
-
-      pendingBarRef.current = {
+      const slots = datesToPlanSlotRange(range.startDate, range.endDate, columns);
+      if (!slots) return;
+      onSelectRef.current(rangeId);
+      pendingRef.current = {
         mode,
+        rangeId,
         anchorSlot: slotAt(clientX),
-        origStart: range.startSlot,
-        origEndExclusive: range.endExclusiveSlot,
+        origStart: slots.startSlot,
+        origEndExclusive: slots.endExclusiveSlot,
         startX: clientX,
         startY: clientY,
       };
     },
-    [columns, enabled, endDate, slotAt, startDate],
+    [columns, enabled, slotAt],
   );
-
-  const previewPlacement = preview
-    ? (() => {
-        if (preview.endExclusiveSlot <= preview.startSlot) return null;
-        const dates = planSlotsToDates(
-          columns,
-          preview.startSlot,
-          preview.endExclusiveSlot,
-        );
-        if (!dates) return null;
-        return getPlanBarPlacement(
-          dates.startDate,
-          dates.endDate,
-          columns,
-          columnWidth,
-          columnWidths,
-        );
-      })()
-    : null;
 
   return {
     containerRef,
-    preview,
     previewPlacement,
-    pending: false,
-    dragging,
-    hasPlan,
+    draggingRangeId,
     startCreate,
     startBarPointerDown,
   };
-}
-
-export function getPlanBarDragMode(
-  clientX: number,
-  rect: DOMRect,
-): Exclude<PlanDragMode, "create"> {
-  const HANDLE = 6;
-  const x = clientX - rect.left;
-  if (x <= HANDLE) return "resize-start";
-  if (x >= rect.width - HANDLE) return "resize-end";
-  return "move";
 }

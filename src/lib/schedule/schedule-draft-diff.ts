@@ -1,4 +1,5 @@
-import type { Task, TaskStatus, WorkLog } from "@/lib/schedule/types";
+import { normalizePlanRanges, planRangesEqual } from "@/lib/schedule/plan-ranges";
+import type { PlanRange, Task, TaskStatus, WorkLog } from "@/lib/schedule/types";
 
 export function isTempId(id: string): boolean {
   return id.startsWith("temp-");
@@ -25,8 +26,7 @@ function taskFingerprint(task: Task): string {
     title: task.title,
     assigneeId: task.assigneeId,
     status: task.status,
-    startDate: task.startDate,
-    endDate: task.endDate,
+    planRanges: normalizePlanRanges(task.planRanges),
     priority: task.priority,
     sortOrder: task.sortOrder,
     parentId: task.parentId,
@@ -54,8 +54,7 @@ export type DraftCreateTask = {
   title: string;
   assigneeId: string | null;
   status: TaskStatus;
-  startDate: string | null;
-  endDate: string | null;
+  planRanges: PlanRange[];
   priority: number;
   sortOrder: number;
   parentId: string | null;
@@ -67,8 +66,7 @@ export type DraftUpdateTask = {
   title?: string;
   assigneeId?: string | null;
   status?: TaskStatus;
-  startDate?: string | null;
-  endDate?: string | null;
+  planRanges?: PlanRange[];
   priority?: number;
   sortOrder?: number;
   parentId?: string | null;
@@ -129,8 +127,7 @@ export function diffScheduleDraft(
         title: d.title,
         assigneeId: d.assigneeId,
         status: d.status,
-        startDate: d.startDate,
-        endDate: d.endDate,
+        planRanges: normalizePlanRanges(d.planRanges),
         priority: d.priority,
         sortOrder: d.sortOrder,
         parentId: d.parentId,
@@ -165,12 +162,10 @@ export function diffScheduleDraft(
       patch.status = d.status;
       hasField = true;
     }
-    if (d.startDate !== s.startDate) {
-      patch.startDate = d.startDate;
-      hasField = true;
-    }
-    if (d.endDate !== s.endDate) {
-      patch.endDate = d.endDate;
+    const draftRanges = normalizePlanRanges(d.planRanges);
+    const serverRanges = normalizePlanRanges(s.planRanges);
+    if (!planRangesEqual(draftRanges, serverRanges)) {
+      patch.planRanges = draftRanges;
       hasField = true;
     }
     if (d.priority !== s.priority) {

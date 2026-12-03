@@ -27,6 +27,7 @@ import {
   diffScheduleDraft,
   isTempId,
 } from "@/lib/schedule/schedule-draft-diff";
+import { parsePlanRanges } from "@/lib/schedule/plan-ranges";
 import { toHourTimestamp } from "@/lib/schedule/work-log-utils";
 import {
   createWorkLog,
@@ -40,6 +41,11 @@ import {
   type Task,
   type TaskStatus,
 } from "@/lib/schedule/types";
+
+function planRangesFromForm(formData: FormData) {
+  const raw = formData.get("planRanges");
+  return typeof raw === "string" ? parsePlanRanges(raw) : [];
+}
 
 function revalidateSchedule(projectId?: string) {
   revalidatePath("/schedule");
@@ -195,8 +201,6 @@ export async function createTaskAction(formData: FormData) {
 
   const assigneeId = formData.get("assigneeId");
   const status = formData.get("status");
-  const startDate = formData.get("startDate");
-  const endDate = formData.get("endDate");
   const priority = formData.get("priority");
 
   const task = await createTask({
@@ -209,9 +213,7 @@ export async function createTaskAction(formData: FormData) {
       TASK_STATUSES.includes(status as TaskStatus)
         ? (status as TaskStatus)
         : "planned",
-    startDate:
-      typeof startDate === "string" && startDate ? startDate : null,
-    endDate: typeof endDate === "string" && endDate ? endDate : null,
+    planRanges: planRangesFromForm(formData),
     priority:
       typeof priority === "string" && priority ? Number(priority) : 100,
   });
@@ -245,8 +247,7 @@ export async function quickCreateTaskAction(
       title: "New task",
       assigneeId: user.id,
       status: "planned",
-      startDate: null,
-      endDate: null,
+      planRanges: [],
       priority: 100,
     });
     revalidateSchedule(projectId);
@@ -274,9 +275,8 @@ export async function updateTaskAction(formData: FormData) {
   const title = formData.get("title");
   const assigneeId = formData.get("assigneeId");
   const status = formData.get("status");
-  const startDate = formData.get("startDate");
-  const endDate = formData.get("endDate");
   const priority = formData.get("priority");
+  const hasPlanRanges = formData.has("planRanges");
 
   await updateTask(taskId, {
     title: typeof title === "string" ? title : undefined,
@@ -291,54 +291,11 @@ export async function updateTaskAction(formData: FormData) {
       TASK_STATUSES.includes(status as TaskStatus)
         ? (status as TaskStatus)
         : undefined,
-    startDate:
-      startDate === ""
-        ? null
-        : typeof startDate === "string"
-          ? startDate
-          : undefined,
-    endDate:
-      endDate === ""
-        ? null
-        : typeof endDate === "string"
-          ? endDate
-          : undefined,
+    planRanges: hasPlanRanges ? planRangesFromForm(formData) : undefined,
     priority:
       typeof priority === "string" && priority ? Number(priority) : undefined,
   });
 
-  revalidateSchedule(projectId);
-}
-
-/** 계획 일정(start_date/end_date)만 갱신. 빈 문자열이면 일정 삭제 */
-export async function updateTaskDatesAction(formData: FormData) {
-  const user = await requireUser();
-  if (!user) redirect("/login");
-
-  const projectId = formData.get("projectId");
-  const taskId = formData.get("taskId");
-  const startDate = formData.get("startDate");
-  const endDate = formData.get("endDate");
-
-  if (typeof projectId !== "string" || typeof taskId !== "string") return;
-  if (typeof startDate !== "string" || typeof endDate !== "string") return;
-
-  const isMember = await requireProjectMember(projectId, user.id);
-  if (!isMember) throw new Error("Only project members can edit tasks");
-
-  // 드래그로 길이를 없애면 계획 일정 클리어
-  if (!startDate && !endDate) {
-    await updateTask(taskId, { startDate: null, endDate: null });
-    revalidateSchedule(projectId);
-    return;
-  }
-
-  if (!startDate || !endDate) return;
-  if (endDate < startDate) {
-    throw new Error("End date must be after the start date");
-  }
-
-  await updateTask(taskId, { startDate, endDate });
   revalidateSchedule(projectId);
 }
 
@@ -675,8 +632,7 @@ export async function applyScheduleDraftAction(
         title: create.title,
         assigneeId: create.assigneeId,
         status: create.status,
-        startDate: create.startDate,
-        endDate: create.endDate,
+        planRanges: create.planRanges,
         priority: create.priority,
         sortOrder: create.sortOrder,
       });
@@ -697,8 +653,7 @@ export async function applyScheduleDraftAction(
         fields.title !== undefined ||
         fields.assigneeId !== undefined ||
         fields.status !== undefined ||
-        fields.startDate !== undefined ||
-        fields.endDate !== undefined ||
+        fields.planRanges !== undefined ||
         fields.priority !== undefined ||
         fields.sortOrder !== undefined;
       if (hasFields) {

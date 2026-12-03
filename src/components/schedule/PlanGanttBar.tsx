@@ -10,6 +10,7 @@ type PlanGanttBarProps = {
   width: number;
   title: string;
   isPreview?: boolean;
+  selected?: boolean;
   interactive?: boolean;
   disabled?: boolean;
   onBarPointerDown?: (
@@ -24,13 +25,16 @@ export default function PlanGanttBar({
   width,
   title,
   isPreview,
+  selected = false,
   interactive = false,
   disabled,
   onBarPointerDown,
 }: PlanGanttBarProps) {
   return (
     <div
-      className={`absolute top-1 z-[1] h-2 ${isPreview ? "opacity-60" : ""}`}
+      className={`absolute top-1 h-2 ${selected ? "z-20" : "z-[1]"} ${
+        isPreview ? "pointer-events-none opacity-60" : ""
+      }`}
       style={{ left, width: Math.max(width, 3) }}
       title={title}
       onPointerDown={(e) => {
@@ -43,10 +47,12 @@ export default function PlanGanttBar({
       }}
     >
       <div
-        className={`h-full w-full rounded border border-dashed border-zinc-400 bg-zinc-200/70 dark:border-zinc-500 dark:bg-zinc-700/50 ${
-          interactive && !disabled
-            ? "cursor-pointer active:cursor-grabbing"
-            : ""
+        className={`h-full w-full rounded border border-dashed ${
+          selected
+            ? "border-sky-600 bg-sky-300/90 dark:border-sky-400 dark:bg-sky-700/70"
+            : "border-zinc-400 bg-zinc-200/70 dark:border-zinc-500 dark:bg-zinc-700/50"
+        } ${
+          interactive && !disabled ? "cursor-pointer active:cursor-grabbing" : ""
         }`}
       />
       {interactive && !disabled && !isPreview ? (

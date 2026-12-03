@@ -7,7 +7,12 @@ import {
 import { getWorkLogsByTaskIds } from "@/lib/schedule/work-logs-store";
 import { computeSortOrderUpdates } from "@/lib/schedule/task-sort-order";
 import { isDescendantOf } from "@/lib/schedule/task-tree";
-import type { Tag, Task, TaskStatus, WorkLog } from "./types";
+import {
+  normalizePlanRanges,
+  parsePlanRanges,
+  serializePlanRanges,
+} from "./plan-ranges";
+import type { PlanRange, Tag, Task, TaskStatus, WorkLog } from "./types";
 
 async function currentActorId(): Promise<string | null> {
   const supabase = await createClient();
@@ -23,8 +28,7 @@ type TaskRow = {
   title: string;
   assignee_id: string | null;
   status: TaskStatus;
-  start_date: string | null;
-  end_date: string | null;
+  plan_ranges: unknown;
   priority: number;
   sort_order: number;
   parent_id: string | null;
@@ -40,7 +44,7 @@ type TagRow = {
 };
 
 const TASK_SELECT =
-  "id, project_id, title, assignee_id, status, start_date, end_date, priority, sort_order, parent_id, created_at, updated_at";
+  "id, project_id, title, assignee_id, status, plan_ranges, priority, sort_order, parent_id, created_at, updated_at";
 
 function toTag(row: TagRow): Tag {
   return {
@@ -64,8 +68,7 @@ function toTask(
     assigneeId: row.assignee_id,
     assignee,
     status: row.status,
-    startDate: row.start_date,
-    endDate: row.end_date,
+    planRanges: parsePlanRanges(row.plan_ranges),
     priority: row.priority,
     sortOrder: row.sort_order,
     parentId: row.parent_id,
@@ -156,8 +159,7 @@ export type CreateTaskInput = {
   title: string;
   assigneeId?: string | null;
   status?: TaskStatus;
-  startDate?: string | null;
-  endDate?: string | null;
+  planRanges?: PlanRange[];
   priority?: number;
   /** draft 일괄 적용 시 명시. 없으면 맨 끝 +10 */
   sortOrder?: number;
@@ -192,8 +194,7 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
       title: trimmed,
       assignee_id: input.assigneeId ?? null,
       status: input.status ?? "planned",
-      start_date: input.startDate ?? null,
-      end_date: input.endDate ?? null,
+      plan_ranges: normalizePlanRanges(input.planRanges ?? []),
       priority: input.priority ?? 100,
       sort_order: sortOrder,
     })
@@ -220,8 +221,7 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
         title: { next: row.title },
         status: { next: row.status },
         assignee_id: { next: row.assignee_id },
-        start_date: { next: row.start_date },
-        end_date: { next: row.end_date },
+        plan_ranges: { next: serializePlanRanges(parsePlanRanges(row.plan_ranges)) },
         priority: { next: row.priority },
         parent_id: { next: row.parent_id },
       },
@@ -241,8 +241,7 @@ export type UpdateTaskInput = {
   title?: string;
   assigneeId?: string | null;
   status?: TaskStatus;
-  startDate?: string | null;
-  endDate?: string | null;
+  planRanges?: PlanRange[];
   priority?: number;
   sortOrder?: number;
 };
@@ -268,8 +267,7 @@ export async function updateTask(
     title?: string;
     assignee_id?: string | null;
     status?: TaskStatus;
-    start_date?: string | null;
-    end_date?: string | null;
+    plan_ranges?: ReturnType<typeof normalizePlanRanges>;
     priority?: number;
     sort_order?: number;
     updated_at: string;
@@ -286,8 +284,9 @@ export async function updateTask(
   }
   if (input.assigneeId !== undefined) payload.assignee_id = input.assigneeId;
   if (input.status !== undefined) payload.status = input.status;
-  if (input.startDate !== undefined) payload.start_date = input.startDate;
-  if (input.endDate !== undefined) payload.end_date = input.endDate;
+  if (input.planRanges !== undefined) {
+    payload.plan_ranges = normalizePlanRanges(input.planRanges);
+  }
   if (input.priority !== undefined) payload.priority = input.priority;
   if (input.sortOrder !== undefined) payload.sort_order = input.sortOrder;
 
@@ -318,8 +317,10 @@ export async function updateTask(
         title: { old: before.title, next: row.title },
         status: { old: before.status, next: row.status },
         assignee_id: { old: before.assignee_id, next: row.assignee_id },
-        start_date: { old: before.start_date, next: row.start_date },
-        end_date: { old: before.end_date, next: row.end_date },
+        plan_ranges: {
+          old: serializePlanRanges(parsePlanRanges(before.plan_ranges)),
+          next: serializePlanRanges(parsePlanRanges(row.plan_ranges)),
+        },
         priority: { old: before.priority, next: row.priority },
       },
     ),
@@ -364,8 +365,7 @@ export async function deleteTask(taskId: string): Promise<void> {
           title: { old: row.title },
           status: { old: row.status },
           assignee_id: { old: row.assignee_id },
-          start_date: { old: row.start_date },
-          end_date: { old: row.end_date },
+          plan_ranges: { old: serializePlanRanges(parsePlanRanges(row.plan_ranges)) },
           priority: { old: row.priority },
           parent_id: { old: row.parent_id },
         },

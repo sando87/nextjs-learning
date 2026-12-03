@@ -113,25 +113,17 @@ export type ScheduleDateBounds = {
 };
 
 /**
- * 업무·작업로그·오늘을 반영한 일정 날짜 범위.
+ * 업무 예상일·작업로그·오늘을 반영한 일정 날짜 범위.
  * 프로젝트 시작일과 무관.
  */
 export function collectScheduleDateBounds(
-  taskStartDates: (string | null)[],
-  taskEndDates: (string | null)[],
+  taskDates: (string | null)[],
   workLogStartAts: string[],
   workLogEndAts: string[],
   today: string,
 ): ScheduleDateBounds {
-  // 시작/종료 모두 양쪽에 반영 (한쪽만 있는 업무 포함)
-  const earliest = earliestBound(
-    [...taskStartDates, ...taskEndDates],
-    workLogStartAts,
-  );
-  const latest = latestBound(
-    [...taskStartDates, ...taskEndDates],
-    workLogEndAts,
-  );
+  const earliest = earliestBound(taskDates, workLogStartAts);
+  const latest = latestBound(taskDates, workLogEndAts);
   const todayDate = parseDate(today);
 
   let start = earliest ?? todayDate;

@@ -10,6 +10,7 @@ import TaskForm, {
 import TaskMetaCells from "@/components/schedule/TaskMetaCells";
 import TimelineCells from "@/components/schedule/TimelineCells";
 import TimelineHeader from "@/components/schedule/TimelineHeader";
+import { PlanRangeSelectionProvider } from "@/components/schedule/plan-range-selection-context";
 import { WorkLogSelectionProvider } from "@/components/schedule/work-log-selection-context";
 import {
   applyFilters,
@@ -321,8 +322,9 @@ export default function ScheduleBoard({
       t.workLogs.map((log) => log.endedAt),
     );
     const bounds = collectScheduleDateBounds(
-      draftTasks.map((t) => t.startDate),
-      draftTasks.map((t) => t.endDate),
+      draftTasks.flatMap((t) =>
+        t.planRanges.flatMap((range) => [range.startDate, range.endDate]),
+      ),
       workLogStarts,
       workLogEnds,
       today,
@@ -464,8 +466,7 @@ export default function ScheduleBoard({
         assigneeId: currentUserId,
         assignee,
         status: "planned",
-        startDate: null,
-        endDate: null,
+        planRanges: [],
         priority: 100,
         sortOrder: maxSort + 10,
         parentId: null,
@@ -588,8 +589,7 @@ export default function ScheduleBoard({
           assigneeId: input.assigneeId,
           assignee,
           status: input.status,
-          startDate: input.startDate,
-          endDate: input.endDate,
+          planRanges: input.planRanges,
           priority: input.priority,
           sortOrder: maxSort + 10,
           parentId: null,
@@ -608,8 +608,7 @@ export default function ScheduleBoard({
         assigneeId: input.assigneeId,
         assignee,
         status: input.status,
-        startDate: input.startDate,
-        endDate: input.endDate,
+        planRanges: input.planRanges,
         priority: input.priority,
         tags: selectedTagObjs,
       });
@@ -803,6 +802,7 @@ export default function ScheduleBoard({
 
   return (
     <WorkLogSelectionProvider>
+      <PlanRangeSelectionProvider>
       <div className="relative flex flex-col gap-4">
         {isApplying ? (
           <div
@@ -1110,11 +1110,11 @@ export default function ScheduleBoard({
                         dayLayouts={dayLayouts}
                         dayHoursOptions={dayHoursOptions}
                         readOnly={isReplayMode}
-                        onChangeDates={
+                        onChangePlanRanges={
                           isReplayMode
                             ? undefined
-                            : (taskId, startDate, endDate) =>
-                                patchTask(taskId, { startDate, endDate })
+                            : (taskId, planRanges) =>
+                                patchTask(taskId, { planRanges })
                         }
                         onChangeWorkLogs={
                           isReplayMode ? undefined : setTaskWorkLogs
@@ -1190,6 +1190,7 @@ export default function ScheduleBoard({
           />
         ) : null}
       </div>
+      </PlanRangeSelectionProvider>
     </WorkLogSelectionProvider>
   );
 }

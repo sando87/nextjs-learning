@@ -1,4 +1,10 @@
+import {
+  parsePlanRanges,
+  rangeFromStartEnd,
+  rangesFromDates,
+} from "./plan-ranges";
 import type {
+  PlanRange,
   ScheduleChangeEvent,
   Task,
   TaskStatus,
@@ -11,6 +17,10 @@ export type ReconstructedTaskFields = {
   title: string;
   status: TaskStatus;
   assigneeId: string | null;
+  planRanges: PlanRange[];
+  /** plan_ranges 이전의 날짜 목록 */
+  planDates: string[];
+  /** 더 이전 이벤트의 시작/종료. 복원 때만 쓴다 */
   startDate: string | null;
   endDate: string | null;
   priority: number;
@@ -65,6 +75,16 @@ function applyTaskField(
       };
     case "assignee_id":
       return { ...fields, assigneeId: value };
+    case "plan_ranges":
+      return { ...fields, planRanges: parsePlanRanges(value) };
+    case "plan_dates":
+      return {
+        ...fields,
+        planDates: (value ?? "")
+          .split(",")
+          .map((date) => date.trim())
+          .filter(Boolean),
+      };
     case "start_date":
       return { ...fields, startDate: value };
     case "end_date":
@@ -92,6 +112,10 @@ function taskHasField(
       return fields.status !== undefined;
     case "assignee_id":
       return Object.prototype.hasOwnProperty.call(fields, "assigneeId");
+    case "plan_ranges":
+      return Object.prototype.hasOwnProperty.call(fields, "planRanges");
+    case "plan_dates":
+      return Object.prototype.hasOwnProperty.call(fields, "planDates");
     case "start_date":
       return Object.prototype.hasOwnProperty.call(fields, "startDate");
     case "end_date":
@@ -276,6 +300,25 @@ export function mergeWorkLogsForReplay(
   );
 }
 
+function planRangesForReplay(
+  patch: Partial<ReconstructedTaskFields> | undefined,
+  fallback: PlanRange[],
+): PlanRange[] {
+  if (!patch) return fallback;
+  if (Object.prototype.hasOwnProperty.call(patch, "planRanges")) {
+    return patch.planRanges ?? [];
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "planDates")) {
+    return rangesFromDates(patch.planDates ?? []);
+  }
+  const hasStart = Object.prototype.hasOwnProperty.call(patch, "startDate");
+  const hasEnd = Object.prototype.hasOwnProperty.call(patch, "endDate");
+  if (hasStart || hasEnd) {
+    return rangeFromStartEnd(patch.startDate ?? null, patch.endDate ?? null);
+  }
+  return fallback;
+}
+
 function pickPatched<T>(
   patch: Partial<ReconstructedTaskFields> | undefined,
   key: keyof ReconstructedTaskFields,
@@ -317,12 +360,9 @@ export function tasksWithReplayedWorkLogs(
       assigneeId: usePatch
         ? pickPatched(patch, "assigneeId", task.assigneeId)
         : task.assigneeId,
-      startDate: usePatch
-        ? pickPatched(patch, "startDate", task.startDate)
-        : task.startDate,
-      endDate: usePatch
-        ? pickPatched(patch, "endDate", task.endDate)
-        : task.endDate,
+      planRanges: usePatch
+        ? planRangesForReplay(patch, task.planRanges)
+        : task.planRanges,
       priority: usePatch
         ? pickPatched(patch, "priority", task.priority)
         : task.priority,
@@ -340,6 +380,8 @@ const FIELD_LABELS: Record<string, string> = {
   title: "Name",
   status: "Status",
   assignee_id: "Assignee",
+  plan_ranges: "Expected schedule",
+  plan_dates: "Expected dates",
   start_date: "Start date",
   end_date: "End date",
   priority: "Priority",

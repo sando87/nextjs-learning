@@ -1,5 +1,6 @@
 "use client";
 
+import ExpectedDatesField from "@/components/schedule/ExpectedDatesField";
 import WorkLogSection from "@/components/schedule/WorkLogSection";
 import {
   STATUS_LABELS,
@@ -7,6 +8,7 @@ import {
   type ProjectMember,
   type Tag,
   type Task,
+  type PlanRange,
   type TaskStatus,
   type WorkLog,
 } from "@/lib/schedule/types";
@@ -16,8 +18,7 @@ export type TaskFormSaveInput = {
   title: string;
   assigneeId: string | null;
   status: TaskStatus;
-  startDate: string | null;
-  endDate: string | null;
+  planRanges: PlanRange[];
   priority: number;
   tagIds: string[];
 };
@@ -45,6 +46,7 @@ export default function TaskForm({
   const [selectedTags, setSelectedTags] = useState<string[]>(
     task?.tags.map((t) => t.id) ?? [],
   );
+  const [planRanges, setPlanRanges] = useState(task?.planRanges ?? []);
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -54,8 +56,6 @@ export default function TaskForm({
     const title = String(fd.get("title") ?? "");
     const assigneeRaw = fd.get("assigneeId");
     const statusRaw = fd.get("status");
-    const startRaw = fd.get("startDate");
-    const endRaw = fd.get("endDate");
     const priorityRaw = fd.get("priority");
 
     onSave({
@@ -67,9 +67,7 @@ export default function TaskForm({
         TASK_STATUSES.includes(statusRaw as TaskStatus)
           ? (statusRaw as TaskStatus)
           : "planned",
-      startDate:
-        typeof startRaw === "string" && startRaw ? startRaw : null,
-      endDate: typeof endRaw === "string" && endRaw ? endRaw : null,
+      planRanges,
       priority:
         typeof priorityRaw === "string" && priorityRaw
           ? Number(priorityRaw)
@@ -86,7 +84,10 @@ export default function TaskForm({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div
+      data-task-form
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    >
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white p-5 dark:bg-zinc-950">
         <h2 className="text-lg font-semibold">
           {isEdit ? "Edit task" : "Add task"}
@@ -134,26 +135,7 @@ export default function TaskForm({
             </select>
           </label>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1 text-sm">
-              <span>Start date</span>
-              <input
-                type="date"
-                name="startDate"
-                defaultValue={task?.startDate ?? ""}
-                className="rounded border border-zinc-300 bg-white px-3 py-2 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              <span>End date</span>
-              <input
-                type="date"
-                name="endDate"
-                defaultValue={task?.endDate ?? ""}
-                className="rounded border border-zinc-300 bg-white px-3 py-2 font-medium text-zinc-950 dark:border-zinc-700 dark:bg-black dark:text-zinc-50"
-              />
-            </label>
-          </div>
+          <ExpectedDatesField ranges={planRanges} onChange={setPlanRanges} />
 
           <label className="flex flex-col gap-1 text-sm">
             <span>Priority (lower is higher)</span>

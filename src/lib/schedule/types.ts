@@ -73,6 +73,13 @@ export type ScheduleChangeEvent = {
   createdAt: string;
 };
 
+/** 예상일정 한 세트. 시작·종료는 둘 다 포함 */
+export type PlanRange = {
+  id: string;
+  startDate: string;
+  endDate: string;
+};
+
 export type Task = {
   id: string;
   projectId: string;
@@ -80,8 +87,8 @@ export type Task = {
   assigneeId: string | null;
   assignee: Profile | null;
   status: TaskStatus;
-  startDate: string | null;
-  endDate: string | null;
+  /** 업무당 예상일정 여러 개. 각 항목이 시작·종료 한 세트 */
+  planRanges: PlanRange[];
   priority: number;
   sortOrder: number;
   parentId: string | null;

@@ -308,13 +308,12 @@ export type Database = {
         Row: {
           assignee_id: string | null
           created_at: string
-          end_date: string | null
           id: string
           parent_id: string | null
+          plan_ranges: Json
           priority: number
           project_id: string
           sort_order: number
-          start_date: string | null
           status: Database["public"]["Enums"]["task_status"]
           title: string
           updated_at: string
@@ -322,13 +321,12 @@ export type Database = {
         Insert: {
           assignee_id?: string | null
           created_at?: string
-          end_date?: string | null
           id?: string
           parent_id?: string | null
+          plan_ranges?: Json
           priority?: number
           project_id: string
           sort_order?: number
-          start_date?: string | null
           status?: Database["public"]["Enums"]["task_status"]
           title: string
           updated_at?: string
@@ -336,13 +334,12 @@ export type Database = {
         Update: {
           assignee_id?: string | null
           created_at?: string
-          end_date?: string | null
           id?: string
           parent_id?: string | null
+          plan_ranges?: Json
           priority?: number
           project_id?: string
           sort_order?: number
-          start_date?: string | null
           status?: Database["public"]["Enums"]["task_status"]
           title?: string
           updated_at?: string

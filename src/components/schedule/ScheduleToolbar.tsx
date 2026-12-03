@@ -56,7 +56,7 @@ const LAYOUT_OPTIONS: { value: BoardLayout; label: string }[] = [
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "sortOrder", label: "Custom" },
   { value: "priority", label: "Priority" },
-  { value: "startDate", label: "Start date" },
+  { value: "startDate", label: "Expected date" },
   { value: "status", label: "Status" },
   { value: "title", label: "Name" },
 ];
