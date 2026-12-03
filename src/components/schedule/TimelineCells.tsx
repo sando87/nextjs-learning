@@ -41,6 +41,10 @@ import {
   type WorkLog,
 } from "@/lib/schedule/types";
 
+import {
+  TIMELINE_COLUMN_CLASS,
+  timelineColumnBox,
+} from "@/components/schedule/timeline-column-box";
 import { useWorkLogSelection } from "@/components/schedule/work-log-selection-context";
 import { useCallback, useEffect, useMemo } from "react";
 
@@ -91,6 +95,7 @@ function DayColumnGuides({
   );
 }
 
+/** 헤더 눈금과 같이 칸 안쪽 %에 둔다. px면 border 두께만큼 밀린다. */
 function WeekColumnGuides() {
   return (
     <>
@@ -536,14 +541,14 @@ export default function TimelineCells({
       data-timeline-zoom
       data-task-timeline={task.id}
       className="relative border border-zinc-300 p-0 dark:border-zinc-700"
-      style={{ width: totalWidth, minWidth: totalWidth, height: 36 }}
+      style={{ height: 36 }}
     >
       <div
         ref={needsContainerRef ? setContainerRef : undefined}
         className={`relative flex h-full select-none ${
           isWorkLogEditable || isPlanEditable ? "cursor-crosshair" : ""
         }`}
-        style={{ width: totalWidth }}
+        style={{ width: totalWidth, minWidth: totalWidth }}
         onPointerDown={(e) => {
           if (pending) return;
           // 예정시간이 선택된 상태에서 빈 칸 좌클릭은 선택만 해제
@@ -588,10 +593,10 @@ export default function TimelineCells({
           return (
             <div
               key={col.key}
-              className={`relative h-full shrink-0 border-r border-zinc-300 last:border-r-0 dark:border-zinc-700 ${
+              className={`${TIMELINE_COLUMN_CLASS} h-full ${
                 dayTodayBg ? TODAY_COL_BG : ""
               }`}
-              style={{ width }}
+              style={timelineColumnBox(width)}
             >
               {todayBand ? (
                 <div

@@ -11,6 +11,10 @@ import {
   getMonthTicks,
   getWeekDayTickVisible,
 } from "@/lib/schedule/timeline-utils";
+import {
+  TIMELINE_COLUMN_CLASS,
+  timelineColumnBox,
+} from "@/components/schedule/timeline-column-box";
 
 type TimelineHeaderProps = {
   columns: TimelineColumn[];
@@ -41,6 +45,7 @@ function isSundayDate(dateStr: string): boolean {
   return new Date(y, m - 1, d).getDay() === 0;
 }
 
+/** 눈금 %는 칸 안쪽(보더 제외) 기준. 차트 가이드와 같은 박스다. */
 function DayHourTicks({
   startHour,
   endHour,
@@ -58,7 +63,7 @@ function DayHourTicks({
   }
 
   return (
-    <div className="relative mt-0.5 h-3.5 border-t border-zinc-300 dark:border-zinc-600">
+    <div className="relative mt-0.5 h-3.5 w-full border-t border-zinc-300 dark:border-zinc-600">
       {hours.map((hour) => {
         const frac = (hour - startHour) / span;
         return (
@@ -96,7 +101,7 @@ function WeekDayTicks({ startDate }: { startDate: string }) {
   }
 
   return (
-    <div className="relative mt-0.5 h-3.5 border-t border-zinc-300 dark:border-zinc-600">
+    <div className="relative mt-0.5 h-3.5 w-full border-t border-zinc-300 dark:border-zinc-600">
       {days.map((day) => (
         <span
           key={day.key}
@@ -126,7 +131,7 @@ function MonthSubTicks({
   const ticks = getMonthTicks(startDate, endDate, mode);
 
   return (
-    <div className="relative mt-0.5 h-3.5 border-t border-zinc-300 dark:border-zinc-600">
+    <div className="relative mt-0.5 h-3.5 w-full border-t border-zinc-300 dark:border-zinc-600">
       {ticks.map((tick) => {
         const sunday = mode === "day" && isSundayDate(tick.key);
         return (
@@ -163,89 +168,107 @@ export default function TimelineHeader({
     isWeekView && !useRelativeDates && getWeekDayTickVisible(columnWidth);
   const showMonthTicks = !useRelativeDates && monthTickMode !== "none";
   const useStackedHeader = isDayView || showWeekTicks || showMonthTicks;
+  const showDayHourTicks = isDayView && getDayHourTicksVisible(columnWidth);
+  const columnWidths = columns.map((_, index) => {
+    const layout = dayLayouts?.[index];
+    return isDayView && layout ? layout.width : columnWidth;
+  });
+  const totalWidth = columnWidths.reduce((sum, width) => sum + width, 0);
 
   return (
-    <>
-      {columns.map((col, index) => {
-        const layout = dayLayouts?.[index];
-        const width = isDayView && layout ? layout.width : columnWidth;
-        const startHour = layout?.startHour ?? 0;
-        const endHour = layout?.endHour ?? 24;
-        const showDayHourTicks =
-          isDayView && getDayHourTicksVisible(columnWidth);
-        const isTodayCol = columnContainsDate(col, today);
-        const todayBand =
-          isTodayCol && !isDayView ? todayBandInColumn(col, today) : null;
-        // 일 뷰: 열 전체 배경 / 주·월: 날짜 밴드만
-        const dayTodayBg = isDayView && isTodayCol;
-
-        return (
-          <th
-            key={col.key}
-            data-timeline-zoom
-            className={`relative border border-zinc-300 px-0.5 text-center font-medium dark:border-zinc-700 ${
-              dayTodayBg ? TODAY_COL_BG : "bg-zinc-50 dark:bg-zinc-900"
-            } ${useStackedHeader ? "py-1 text-xs" : "py-2 text-xs"} ${
-              onSeekClick
-                ? "cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                : ""
-            }`}
-            style={{ minWidth: width, width }}
-            onClick={
-              onSeekClick
-                ? (e) => {
-                    onSeekClick(e.clientX);
-                  }
-                : undefined
+    <th
+      colSpan={columns.length}
+      data-timeline-zoom
+      className={`border border-zinc-300 bg-zinc-50 p-0 text-left font-medium dark:border-zinc-700 dark:bg-zinc-900 ${
+        onSeekClick ? "cursor-pointer" : ""
+      }`}
+      onClick={
+        onSeekClick
+          ? (e) => {
+              onSeekClick(e.clientX);
             }
-          >
-            {todayBand ? (
-              <span
-                aria-hidden
-                className={`pointer-events-none absolute inset-y-0 ${TODAY_BAND_BG}`}
-                style={{
-                  left: `${todayBand.leftFrac * 100}%`,
-                  width: `${todayBand.widthFrac * 100}%`,
-                }}
-              />
-            ) : null}
-            {isDayView ? (
-              <div className="relative flex flex-col overflow-hidden">
+          : undefined
+      }
+    >
+      {/* 차트 열과 같은 고정 너비. th마다 두면 표 경계와 div 경계가 어긋난다. */}
+      <div
+        className="flex w-max"
+        style={{ width: totalWidth, minWidth: totalWidth }}
+      >
+        {columns.map((col, index) => {
+          const layout = dayLayouts?.[index];
+          const width = columnWidths[index] ?? columnWidth;
+          const isTodayCol = columnContainsDate(col, today);
+          const todayBand =
+            isTodayCol && !isDayView ? todayBandInColumn(col, today) : null;
+          const dayTodayBg = isDayView && isTodayCol;
+
+          return (
+            <div
+              key={col.key}
+              className={`${TIMELINE_COLUMN_CLASS} ${
+                dayTodayBg ? TODAY_COL_BG : ""
+              } ${useStackedHeader ? "py-1 text-xs" : "py-2 text-xs"} ${
+                onSeekClick
+                  ? "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  : ""
+              }`}
+              style={timelineColumnBox(width)}
+            >
+              {todayBand ? (
                 <span
-                  className={`leading-tight truncate ${
-                    isSundayDate(col.startDate) ? WEEKEND_TEXT : ""
-                  }`}
-                >
+                  aria-hidden
+                  className={`pointer-events-none absolute inset-y-0 ${TODAY_BAND_BG}`}
+                  style={{
+                    left: `${todayBand.leftFrac * 100}%`,
+                    width: `${todayBand.widthFrac * 100}%`,
+                  }}
+                />
+              ) : null}
+              {isDayView ? (
+                <div className="relative flex flex-col">
+                  <span
+                    className={`block truncate px-0.5 leading-tight ${
+                      isSundayDate(col.startDate) ? WEEKEND_TEXT : ""
+                    }`}
+                  >
+                    {col.label}
+                  </span>
+                  {showDayHourTicks ? (
+                    <DayHourTicks
+                      startHour={layout?.startHour ?? 0}
+                      endHour={layout?.endHour ?? 24}
+                      columnWidth={width}
+                    />
+                  ) : null}
+                </div>
+              ) : showWeekTicks ? (
+                <div className="relative flex flex-col">
+                  <span className="block truncate px-0.5 leading-tight">
+                    {col.label}
+                  </span>
+                  <WeekDayTicks startDate={col.startDate} />
+                </div>
+              ) : showMonthTicks ? (
+                <div className="relative flex flex-col">
+                  <span className="block truncate px-0.5 leading-tight">
+                    {col.label}
+                  </span>
+                  <MonthSubTicks
+                    startDate={col.startDate}
+                    endDate={col.endDate}
+                    mode={monthTickMode as "week" | "day"}
+                  />
+                </div>
+              ) : (
+                <span className="relative block truncate px-0.5">
                   {col.label}
                 </span>
-                {showDayHourTicks ? (
-                  <DayHourTicks
-                    startHour={startHour}
-                    endHour={endHour}
-                    columnWidth={width}
-                  />
-                ) : null}
-              </div>
-            ) : showWeekTicks ? (
-              <div className="relative flex flex-col overflow-hidden">
-                <span className="leading-tight">{col.label}</span>
-                <WeekDayTicks startDate={col.startDate} />
-              </div>
-            ) : showMonthTicks ? (
-              <div className="relative flex flex-col overflow-hidden">
-                <span className="leading-tight">{col.label}</span>
-                <MonthSubTicks
-                  startDate={col.startDate}
-                  endDate={col.endDate}
-                  mode={monthTickMode as "week" | "day"}
-                />
-              </div>
-            ) : (
-              <span className="relative">{col.label}</span>
-            )}
-          </th>
-        );
-      })}
-    </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </th>
   );
 }
