@@ -3,7 +3,6 @@
 import {
   getLastVisibleMetaKey,
   getMetaStickyLefts,
-  META_COLUMN_WIDTHS,
   type ColumnKey,
   type MetaColumnKey,
 } from "@/components/schedule/schedule-board-state";
@@ -29,6 +28,7 @@ type TaskMetaCellsProps = {
   task: Task;
   members: ProjectMember[];
   visibleColumns: Record<ColumnKey, boolean>;
+  columnWidths: Record<MetaColumnKey, number>;
   onEdit: (task: Task) => void;
   /** draft: 제목/상태/담당자 패치 */
   onPatchTask?: (
@@ -59,12 +59,16 @@ type TaskMetaCellsProps = {
 const cellClass =
   "border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-700";
 
-/** Closed value stays dark on colored fills; options use the global select colors. */
-const statusSelectClass =
-  "w-full cursor-pointer bg-transparent text-sm font-semibold text-zinc-950 outline-none disabled:cursor-default disabled:opacity-100";
+/** appearance-none: 네이티브 아래 화살표를 숨긴다. 셀 패딩만 쓰려고 select 패딩은 없앤다. */
+const selectChrome =
+  "w-full cursor-pointer appearance-none bg-transparent p-0 font-semibold outline-none disabled:cursor-default disabled:opacity-100";
 
-const metaSelectClass =
-  "w-full cursor-pointer bg-transparent text-sm font-semibold text-zinc-950 outline-none disabled:cursor-default disabled:opacity-100 dark:text-zinc-50";
+const workerSelectClass = `${selectChrome} text-sm text-zinc-950 dark:text-zinc-50`;
+
+/** 색이 깔린 State는 어두운 글자, ToDo(planned)만 배경에 맞춰 밝기를 바꾼다. */
+const statusSelectClass = `${selectChrome} text-xs text-zinc-950`;
+
+const statusPlainClass = `${selectChrome} text-xs text-zinc-950 dark:text-zinc-50`;
 
 /** border 틈을 막기 위해 배경을 1px 바깥까지 깔음 */
 const stickyShell =
@@ -73,8 +77,12 @@ const stickyShell =
 const stickyEdge =
   "after:pointer-events-none after:absolute after:inset-y-0 after:-right-px after:z-[1] after:w-px after:bg-zinc-400/90 after:content-[''] dark:after:bg-zinc-500 shadow-[4px_0_10px_-6px_rgba(0,0,0,0.28)] dark:shadow-[4px_0_10px_-6px_rgba(0,0,0,0.55)]";
 
-function stickyStyle(key: MetaColumnKey, lefts: Partial<Record<MetaColumnKey, number>>) {
-  const width = META_COLUMN_WIDTHS[key];
+function stickyStyle(
+  key: MetaColumnKey,
+  lefts: Partial<Record<MetaColumnKey, number>>,
+  widths: Record<MetaColumnKey, number>,
+) {
+  const width = widths[key];
   return {
     left: lefts[key] ?? 0,
     width,
@@ -111,6 +119,7 @@ export default function TaskMetaCells({
   task,
   members,
   visibleColumns,
+  columnWidths,
   onEdit,
   onPatchTask,
   dragMode = "none",
@@ -130,7 +139,9 @@ export default function TaskMetaCells({
   onStartTitleEdit,
   onEndTitleEdit,
 }: TaskMetaCellsProps) {
-  const stickyLefts = getMetaStickyLefts(visibleColumns);
+  const stickyLefts = getMetaStickyLefts(visibleColumns, columnWidths);
+  const cellStyle = (key: MetaColumnKey) =>
+    stickyStyle(key, stickyLefts, columnWidths);
   const lastMetaKey = getLastVisibleMetaKey(visibleColumns);
   // 셀 배경은 즉시 반영; draft props와 동기화
   const [status, setStatus] = useState(task.status);
@@ -215,7 +226,7 @@ export default function TaskMetaCells({
           titleBefore,
           dropLine,
         )}
-        style={stickyStyle("title", stickyLefts)}
+        style={cellStyle("title")}
       >
         <div
           className="flex items-center gap-1"
@@ -325,7 +336,7 @@ export default function TaskMetaCells({
       {visibleColumns.worker ? (
         <td
           className={stickyCellClass("worker", lastMetaKey, plainBg, plainBefore)}
-          style={stickyStyle("worker", stickyLefts)}
+          style={cellStyle("worker")}
         >
           <select
             {...(readOnly
@@ -342,7 +353,7 @@ export default function TaskMetaCells({
                 assignee: profile,
               });
             }}
-            className={metaSelectClass}
+            className={workerSelectClass}
           >
             <option value="">-</option>
             {members.map((m) => (
@@ -362,7 +373,7 @@ export default function TaskMetaCells({
             stateCellBg(status),
             stateBeforeBg(status),
           )}
-          style={stickyStyle("state", stickyLefts)}
+          style={cellStyle("state")}
         >
           <select
             value={status}
@@ -373,7 +384,7 @@ export default function TaskMetaCells({
               setStatus(next);
               onPatchTask?.(task.id, { status: next });
             }}
-            className={status === "planned" ? metaSelectClass : statusSelectClass}
+            className={status === "planned" ? statusPlainClass : statusSelectClass}
           >
             {TASK_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -393,7 +404,7 @@ export default function TaskMetaCells({
             plainBefore,
             "text-center",
           )}
-          style={stickyStyle("priority", stickyLefts)}
+          style={cellStyle("priority")}
         >
           {task.priority}
         </td>
@@ -402,7 +413,7 @@ export default function TaskMetaCells({
       {visibleColumns.tags ? (
         <td
           className={stickyCellClass("tags", lastMetaKey, plainBg, plainBefore)}
-          style={stickyStyle("tags", stickyLefts)}
+          style={cellStyle("tags")}
         >
           <div className="flex flex-wrap gap-1">
             {task.tags.map((tag) => (
@@ -427,7 +438,7 @@ export default function TaskMetaCells({
             plainBefore,
             "text-center",
           )}
-          style={stickyStyle("workHours", stickyLefts)}
+          style={cellStyle("workHours")}
         >
           {totalWorkLogHours(task.workLogs)}h
         </td>

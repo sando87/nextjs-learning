@@ -44,9 +44,36 @@ const META_COLUMN_ORDER: MetaColumnKey[] = [
   "workHours",
 ];
 
+/** 헤더 경계를 드래그할 때 열이 사라지거나 화면을 넘지 않게 하는 범위 */
+export const MIN_META_COLUMN_WIDTH = 48;
+export const MAX_META_COLUMN_WIDTH = 560;
+
+export function clampMetaColumnWidth(width: number): number {
+  return Math.min(
+    MAX_META_COLUMN_WIDTH,
+    Math.max(MIN_META_COLUMN_WIDTH, Math.round(width)),
+  );
+}
+
+/** 저장값만 덮어쓰고, 없는 열은 기본 너비를 유지한다 */
+export function resolveMetaColumnWidths(
+  saved?: Partial<Record<MetaColumnKey, number>> | null,
+): Record<MetaColumnKey, number> {
+  const next = { ...META_COLUMN_WIDTHS };
+  if (!saved) return next;
+  for (const key of META_COLUMN_ORDER) {
+    const value = saved[key];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      next[key] = clampMetaColumnWidth(value);
+    }
+  }
+  return next;
+}
+
 /** 보이는 메타 열마다 sticky `left` (px). 숨긴 열은 맵에 없음 */
 export function getMetaStickyLefts(
   visibleColumns: Record<ColumnKey, boolean>,
+  widths: Record<MetaColumnKey, number> = META_COLUMN_WIDTHS,
 ): Partial<Record<MetaColumnKey, number>> {
   let left = 0;
   const result: Partial<Record<MetaColumnKey, number>> = {};
@@ -54,7 +81,7 @@ export function getMetaStickyLefts(
     if (key !== "title" && !visibleColumns[key]) continue;
     result[key] = left;
     // 1px 겹쳐 열 사이 border 틈으로 타임라인이 비치지 않게 함
-    left += META_COLUMN_WIDTHS[key] - 1;
+    left += widths[key] - 1;
   }
   return result;
 }
@@ -115,6 +142,8 @@ export type BoardPreferences = {
   dayColumnWidth: number;
   weekColumnWidth: number;
   monthColumnWidth: number;
+  /** 왼쪽 고정 열 너비. 헤더 오른쪽 경계를 열마다 드래그해 조절 */
+  metaColumnWidths: Record<MetaColumnKey, number>;
   collapsedIds: string[];
   /** true면 헤더를 프로젝트 시작일 기준 상대날짜(0Day 등)로 표기. 기본 false=절대날짜 */
   useRelativeDates: boolean;
@@ -159,6 +188,9 @@ export function loadBoardPreferences(projectId: string): Partial<BoardPreference
       dayColumnWidth?: number;
       weekColumnWidth?: number;
       monthColumnWidth?: number;
+      metaColumnWidths?: Partial<Record<MetaColumnKey, number>>;
+      /** 이전 저장분. 제목 열만 조절하던 값 */
+      titleColumnWidth?: number;
       collapsedIds?: string[];
       useRelativeDates?: boolean;
     };
@@ -192,6 +224,22 @@ export function loadBoardPreferences(projectId: string): Partial<BoardPreference
     }
     if (typeof parsed.monthColumnWidth === "number") {
       result.monthColumnWidth = clampMonthColumnWidth(parsed.monthColumnWidth);
+    }
+    const savedWidths: Partial<Record<MetaColumnKey, number>> = {};
+    if (parsed.metaColumnWidths && typeof parsed.metaColumnWidths === "object") {
+      for (const key of META_COLUMN_ORDER) {
+        const value = parsed.metaColumnWidths[key];
+        if (typeof value === "number") savedWidths[key] = value;
+      }
+    }
+    if (
+      typeof parsed.titleColumnWidth === "number" &&
+      savedWidths.title === undefined
+    ) {
+      savedWidths.title = parsed.titleColumnWidth;
+    }
+    if (Object.keys(savedWidths).length > 0) {
+      result.metaColumnWidths = resolveMetaColumnWidths(savedWidths);
     }
     if (Array.isArray(parsed.collapsedIds)) {
       result.collapsedIds = parsed.collapsedIds.filter(
@@ -232,6 +280,7 @@ export function patchBoardPreferences(
     dayColumnWidth: saved.dayColumnWidth ?? DEFAULT_DAY_COLUMN_WIDTH,
     weekColumnWidth: saved.weekColumnWidth ?? DEFAULT_WEEK_COLUMN_WIDTH,
     monthColumnWidth: saved.monthColumnWidth ?? DEFAULT_MONTH_COLUMN_WIDTH,
+    metaColumnWidths: resolveMetaColumnWidths(saved.metaColumnWidths),
     collapsedIds: saved.collapsedIds ?? [],
     useRelativeDates: saved.useRelativeDates ?? false,
     ...patch,

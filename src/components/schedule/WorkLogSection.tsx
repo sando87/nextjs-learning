@@ -102,7 +102,7 @@ export default function WorkLogSection({
 
       {!editable ? (
         <p className="mb-3 text-xs text-zinc-500">
-          Work time can be added or changed only while the status is In progress or Done.
+          Work time can be added or changed only while the status is Doing or Done.
         </p>
       ) : null}
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { applyScheduleDraftAction } from "@/app/schedule/actions";
+import MetaFrameResizeHandle from "@/components/schedule/MetaFrameResizeHandle";
 import ReplayControls from "@/components/schedule/ReplayControls";
 import ReplayPlayhead from "@/components/schedule/ReplayPlayhead";
 import ScheduleToolbar from "@/components/schedule/ScheduleToolbar";
@@ -34,8 +35,8 @@ import {
   DEFAULT_WEEK_COLUMN_WIDTH,
   getLastVisibleMetaKey,
   getMetaStickyLefts,
+  resolveMetaColumnWidths,
   loadBoardPreferences,
-  META_COLUMN_WIDTHS,
   MONTH_COLUMN_WIDTH_STEP,
   saveBoardPreferences,
   WEEK_COLUMN_WIDTH_STEP,
@@ -154,6 +155,9 @@ export default function ScheduleBoard({
   const [monthColumnWidth, setMonthColumnWidth] = useState(
     saved.monthColumnWidth ?? DEFAULT_MONTH_COLUMN_WIDTH,
   );
+  const [metaColumnWidths, setMetaColumnWidths] = useState(() =>
+    resolveMetaColumnWidths(saved.metaColumnWidths),
+  );
   const [sortKey, setSortKey] = useState<SortKey>(
     resolveSortKey(saved.sortKey),
   );
@@ -266,6 +270,7 @@ export default function ScheduleBoard({
         dayColumnWidth: number;
         weekColumnWidth: number;
         monthColumnWidth: number;
+        metaColumnWidths: Record<MetaColumnKey, number>;
         collapsedIds: string[];
         useRelativeDates: boolean;
       }>,
@@ -279,6 +284,7 @@ export default function ScheduleBoard({
         dayColumnWidth: next.dayColumnWidth ?? dayColumnWidth,
         weekColumnWidth: next.weekColumnWidth ?? weekColumnWidth,
         monthColumnWidth: next.monthColumnWidth ?? monthColumnWidth,
+        metaColumnWidths: next.metaColumnWidths ?? metaColumnWidths,
         collapsedIds: next.collapsedIds ?? [...collapsedIds],
         useRelativeDates: next.useRelativeDates ?? useRelativeDates,
       });
@@ -293,6 +299,7 @@ export default function ScheduleBoard({
       dayColumnWidth,
       weekColumnWidth,
       monthColumnWidth,
+      metaColumnWidths,
       collapsedIds,
       useRelativeDates,
     ],
@@ -438,7 +445,7 @@ export default function ScheduleBoard({
       .filter((k) => visibleColumns[k])
       .map((k) => ({ key: k, label: COLUMN_LABELS[k] })),
   ];
-  const metaStickyLefts = getMetaStickyLefts(visibleColumns);
+  const metaStickyLefts = getMetaStickyLefts(visibleColumns, metaColumnWidths);
   const lastMetaKey = getLastVisibleMetaKey(visibleColumns);
 
   const clearBoardDragState = () => {
@@ -658,7 +665,7 @@ export default function ScheduleBoard({
       root.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
     };
-  }, [isReplayMode, columnWidth, visibleColumns, visibleTasks.length]);
+  }, [isReplayMode, columnWidth, visibleColumns, visibleTasks.length, metaColumnWidths]);
 
   const playheadOffset = isReplayMode
     ? measuredPlayheadBase + replay.playheadLeftInTimeline
@@ -912,7 +919,7 @@ export default function ScheduleBoard({
             <thead>
               <tr>
                 {metaHeaders.map((col) => {
-                  const width = META_COLUMN_WIDTHS[col.key];
+                  const width = metaColumnWidths[col.key];
                   const isEdge = col.key === lastMetaKey;
                   return (
                     <th
@@ -930,6 +937,24 @@ export default function ScheduleBoard({
                       }}
                     >
                       {col.label}
+                      <MetaFrameResizeHandle
+                        label={col.label}
+                        width={width}
+                        onResize={(next) => {
+                          setMetaColumnWidths((prev) =>
+                            prev[col.key] === next
+                              ? prev
+                              : { ...prev, [col.key]: next },
+                          );
+                        }}
+                        onResizeEnd={(next) => {
+                          setMetaColumnWidths((prev) => {
+                            const widths = { ...prev, [col.key]: next };
+                            persist({ metaColumnWidths: widths });
+                            return widths;
+                          });
+                        }}
+                      />
                     </th>
                   );
                 })}
@@ -1039,6 +1064,7 @@ export default function ScheduleBoard({
                         task={task}
                         members={members}
                         visibleColumns={visibleColumns}
+                        columnWidths={metaColumnWidths}
                         onEdit={
                           isReplayMode
                             ? () => undefined
@@ -1127,7 +1153,7 @@ export default function ScheduleBoard({
               )}
               <tr>
                 {metaHeaders.map((col) => {
-                  const width = META_COLUMN_WIDTHS[col.key];
+                  const width = metaColumnWidths[col.key];
                   const isEdge = col.key === lastMetaKey;
                   const isTitle = col.key === "title";
                   return (

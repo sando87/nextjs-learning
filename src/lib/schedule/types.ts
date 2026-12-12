@@ -107,10 +107,10 @@ export type TimelineColumn = {
 };
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {
-  planned: "Planned",
-  doing: "In progress",
+  planned: "ToDo",
+  doing: "Doing",
   done: "Done",
-  hold: "On hold",
+  hold: "Hold",
 };
 
 export const STATUS_COLORS: Record<TaskStatus, string> = {
