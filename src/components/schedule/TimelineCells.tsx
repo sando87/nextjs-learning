@@ -540,7 +540,8 @@ export default function TimelineCells({
       colSpan={columns.length}
       data-timeline-zoom
       data-task-timeline={task.id}
-      className="relative border border-zinc-300 p-0 dark:border-zinc-700"
+      // z-0: 선택 링이 셀 밖으로 쌓여 왼쪽 sticky 틀 위에 그려지지 않게 함
+      className="relative z-0 border border-zinc-300 p-0 dark:border-zinc-700"
       style={{ height: 36 }}
     >
       <div
