@@ -153,11 +153,8 @@ export default function TimelineCells({
     isDayView && dayLayouts
       ? totalDayLayoutsWidth(dayLayouts)
       : columns.length * columnWidth;
-  /** 작업시간: 진행중/완료. 일·주·월 모두 드래그로 기록 */
-  const canEditWorkLogs =
-    task.status === "doing" || task.status === "done";
-  const isWorkLogEditable =
-    !readOnly && canEditWorkLogs && !!onChangeWorkLogs;
+  /** 작업바는 상태와 무관하게 좌클릭 드래그로 기록 */
+  const isWorkLogEditable = !readOnly && !!onChangeWorkLogs;
   /** 메모 편집은 시 단위가 보이는 일 뷰만 */
   const isMemoView = isWorkLogEditable && isDayView;
   const dayHours = useMemo(
@@ -206,7 +203,6 @@ export default function TimelineCells({
   const selectPlanRange = planSelection.select;
   const selectedPlanRangeId =
     planSelection.taskId === task.id ? planSelection.rangeId : null;
-  const hasPlanSelection = planSelection.rangeId != null;
 
   useEffect(() => {
     if (
@@ -552,27 +548,18 @@ export default function TimelineCells({
         style={{ width: totalWidth, minWidth: totalWidth }}
         onPointerDown={(e) => {
           if (pending) return;
-          // 예정시간이 선택된 상태에서 빈 칸 좌클릭은 선택만 해제
-          if (e.button === 0 && hasPlanSelection) {
-            clearPlanSelection();
-            clearWorkLogSelection();
-            return;
-          }
-          // 좌클릭 드래그 = 작업시간. 작업시간을 넣을 수 없으면 예정시간.
+          // 좌클릭 드래그 = 작업바. 움직이지 않으면 만들지 않고 선택만 해제.
           if (e.button === 0 && isWorkLogEditable) {
+            clearPlanSelection();
             clearWorkLogSelection();
             startWorkLogCreate(e.clientX, e.clientY);
             return;
           }
-          if (e.button === 0 && isPlanEditable) {
-            planSelection.clear();
-            startPlanCreate(e.clientX);
-            return;
-          }
-          // 우클릭 드래그 = 예정시간
+          // 우클릭·우클릭 드래그 = 예정바
           if (e.button === 2 && isPlanEditable) {
             e.preventDefault();
-            planSelection.clear();
+            clearPlanSelection();
+            clearWorkLogSelection();
             startPlanCreate(e.clientX);
           }
         }}
