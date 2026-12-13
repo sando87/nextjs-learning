@@ -179,9 +179,9 @@ export default function TimelineHeader({
     <th
       colSpan={columns.length}
       data-timeline-zoom
-      className={`border border-zinc-300 bg-zinc-50 p-0 text-left font-medium dark:border-zinc-700 dark:bg-zinc-900 ${
-        onSeekClick ? "cursor-pointer" : ""
-      }`}
+      className={`border border-zinc-300 bg-zinc-50 p-0 font-medium dark:border-zinc-700 dark:bg-zinc-900 ${
+        useRelativeDates ? "text-center" : "text-left"
+      } ${onSeekClick ? "cursor-pointer" : ""}`}
       onClick={
         onSeekClick
           ? (e) => {
